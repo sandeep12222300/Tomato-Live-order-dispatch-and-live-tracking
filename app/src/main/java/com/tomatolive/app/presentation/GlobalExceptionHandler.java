@@ -2,7 +2,9 @@ package com.tomatolive.app.presentation;
 
 import com.tomatolive.common.domain.exception.AccessDeniedException;
 import com.tomatolive.common.domain.exception.DomainRuleViolationException;
+import com.tomatolive.common.domain.exception.DuplicateResourceException;
 import com.tomatolive.common.domain.exception.ResourceNotFoundException;
+import com.tomatolive.common.domain.exception.UnauthorizedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -49,6 +51,20 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleSpringAccessDenied(org.springframework.security.access.AccessDeniedException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Access denied");
         problem.setType(URI.create("https://tomatolive.com/errors/access-denied"));
+        return problem;
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    public ProblemDetail handleUnauthorized(UnauthorizedException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
+        problem.setType(URI.create("https://tomatolive.com/errors/unauthorized"));
+        return problem;
+    }
+
+    @ExceptionHandler(DuplicateResourceException.class)
+    public ProblemDetail handleDuplicate(DuplicateResourceException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setType(URI.create("https://tomatolive.com/errors/conflict"));
         return problem;
     }
 

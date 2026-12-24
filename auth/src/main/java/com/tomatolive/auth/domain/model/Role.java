@@ -1,12 +1,15 @@
 package com.tomatolive.auth.domain.model;
 
 /**
- * Roles recognised by the platform.
+ * Platform roles used for role-based access control.
  */
 public enum Role {
     CUSTOMER,
-    RESTAURANT_OWNER,
+    RESTAURANT,
     RIDER,
-    SUPPORT_AGENT,
-    ADMIN
+    ADMIN;
+
+    public boolean isPrivileged() {
+        return this == ADMIN;
+    }
 }

@@ -7,19 +7,16 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.data.redis.connection.ReactiveRedisConnectionFactory;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
-import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * Verifies the Spring application context and foundational HTTP endpoints load properly.
  * Redis is mocked to avoid requiring a live Redis instance during unit testing.
- * Full infrastructure connectivity is verified against PostgreSQL and Redis via Docker Compose.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -32,7 +29,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.flyway.enabled=false",
         "management.health.redis.enabled=false",
         "tomatolive.security.jwt.secret=test-secret-key-that-is-long-enough-for-hmac",
-        "tomatolive.security.jwt.ttl-seconds=3600"
+        "tomatolive.security.jwt.ttl-seconds=3600",
+        "tomatolive.security.jwt.issuer=tomatolive"
 })
 class TomatoLiveApplicationTest {
 
@@ -67,16 +65,9 @@ class TomatoLiveApplicationTest {
     }
 
     @Test
-    void protectedEndpointRejectsUnauthenticatedRequests() throws Exception {
+    void protectedEndpointRejectsUnauthenticatedRequestsWith401() throws Exception {
         mockMvc.perform(get("/api/v1/admin/stats"))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    void authTokenEndpointReturnsNotImplemented() throws Exception {
-        mockMvc.perform(post("/api/v1/auth/token")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"user@example.com\",\"password\":\"secret\"}"))
-                .andExpect(status().isNotImplemented());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Authentication required"));
     }
 }

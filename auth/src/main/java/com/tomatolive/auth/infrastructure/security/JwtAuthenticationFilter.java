@@ -1,7 +1,9 @@
 package com.tomatolive.auth.infrastructure.security;
 
+import com.tomatolive.auth.application.port.TokenClaims;
 import com.tomatolive.auth.application.port.TokenPort;
-import com.tomatolive.auth.domain.model.Role;
+import com.tomatolive.auth.application.port.TokenVerificationException;
+import com.tomatolive.auth.domain.model.AuthenticatedUser;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,8 +17,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Extracts and validates the Bearer JWT on every request.
- * Sets the Spring Security context when the token is valid.
+ * Extracts and verifies Bearer JWTs on every request.
+ * Populates {@link SecurityContextHolder} with an immutable {@link AuthenticatedUser}.
  */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
@@ -34,16 +36,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith(BEARER_PREFIX)) {
-            String token = header.substring(BEARER_PREFIX.length());
-            if (tokenPort.isTokenValid(token)) {
-                String subject = tokenPort.extractSubject(token);
-                Role role = tokenPort.extractRole(token);
-                var auth = new UsernamePasswordAuthenticationToken(
-                        subject,
+            String token = header.substring(BEARER_PREFIX.length()).trim();
+            try {
+                TokenClaims claims = tokenPort.verifyAndExtract(token);
+                AuthenticatedUser principal = new AuthenticatedUser(
+                        claims.userId(),
+                        claims.email(),
+                        claims.role());
+                var authentication = new UsernamePasswordAuthenticationToken(
+                        principal,
                         null,
-                        List.of(new SimpleGrantedAuthority("ROLE_" + role.name()))
-                );
-                SecurityContextHolder.getContext().setAuthentication(auth);
+                        List.of(new SimpleGrantedAuthority("ROLE_" + claims.role().name())));
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+            } catch (TokenVerificationException ex) {
+                SecurityContextHolder.clearContext();
+                request.setAttribute(RestAuthenticationEntryPoint.ATTR_TOKEN_ERROR, ex.getMessage());
+                request.setAttribute(RestAuthenticationEntryPoint.ATTR_TOKEN_EXPIRED, ex.isExpired());
             }
         }
         filterChain.doFilter(request, response);

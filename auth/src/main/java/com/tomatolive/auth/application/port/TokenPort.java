@@ -1,18 +1,16 @@
 package com.tomatolive.auth.application.port;
 
-import com.tomatolive.auth.domain.model.Role;
+import com.tomatolive.auth.domain.model.User;
 
 /**
- * Outbound port: token generation and validation.
+ * Outbound port: access token generation and verification.
  * Implementations live in the infrastructure layer.
  */
 public interface TokenPort {
 
-    String generateToken(String subject, Role role);
+    String generateAccessToken(User user);
 
-    String extractSubject(String token);
+    TokenClaims verifyAndExtract(String token);
 
-    Role extractRole(String token);
-
-    boolean isTokenValid(String token);
+    long getTokenTtlSeconds();
 }

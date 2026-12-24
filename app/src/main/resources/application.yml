@@ -84,6 +84,7 @@ tomatolive:
     jwt:
       secret: ${JWT_SECRET}
       ttl-seconds: ${JWT_TTL_SECONDS:86400}
+      issuer: ${JWT_ISSUER:tomatolive}
 
 logging:
   level:

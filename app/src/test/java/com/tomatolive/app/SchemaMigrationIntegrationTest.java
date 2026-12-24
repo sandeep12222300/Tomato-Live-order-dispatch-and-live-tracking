@@ -96,7 +96,7 @@ class SchemaMigrationIntegrationTest {
     @Test
     void enforcesOneActiveAssignmentAndUniqueOffersAndNoCascadeDelete() {
         UUID customerUserId = insertUser("customer-" + UUID.randomUUID() + "@example.com", "CUSTOMER");
-        UUID ownerUserId = insertUser("owner-" + UUID.randomUUID() + "@example.com", "RESTAURANT_OWNER");
+        UUID ownerUserId = insertUser("owner-" + UUID.randomUUID() + "@example.com", "RESTAURANT");
         UUID riderUser1 = insertUser("rider1-" + UUID.randomUUID() + "@example.com", "RIDER");
         UUID riderUser2 = insertUser("rider2-" + UUID.randomUUID() + "@example.com", "RIDER");
 
