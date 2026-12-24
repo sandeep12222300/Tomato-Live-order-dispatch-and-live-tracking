@@ -6,7 +6,7 @@ import com.tomatolive.customer.domain.model.Customer;
 import java.util.Optional;
 
 /**
- * Outbound port: customer persistence.
+ * Outbound port: customer profile persistence.
  */
 public interface CustomerRepository {
 
@@ -14,7 +14,7 @@ public interface CustomerRepository {
 
     Optional<Customer> findById(EntityId id);
 
-    Optional<Customer> findByEmail(String email);
+    Optional<Customer> findByUserId(EntityId userId);
 
-    boolean existsByEmail(String email);
+    boolean existsByPhoneNumber(String phoneNumber);
 }
