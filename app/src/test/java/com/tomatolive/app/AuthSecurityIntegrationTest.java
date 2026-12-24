@@ -159,8 +159,8 @@ class AuthSecurityIntegrationTest {
         // RESTAURANT
         mockMvc.perform(get("/api/v1/restaurants").header("Authorization", restaurant.bearer()))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(get("/api/v1/orders/1").header("Authorization", restaurant.bearer()))
-                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/orders/" + UUID.randomUUID()).header("Authorization", restaurant.bearer()))
+                .andExpect(status().isNotFound());
         mockMvc.perform(get("/api/v1/admin/stats").header("Authorization", restaurant.bearer()))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/v1/riders/available").header("Authorization", restaurant.bearer()))
@@ -305,7 +305,7 @@ class AuthSecurityIntegrationTest {
         Timestamp now = Timestamp.from(Instant.now());
         jdbc.update("INSERT INTO orders (id, customer_id, restaurant_id, status, delivery_address, currency, "
                 + "subtotal_amount, delivery_fee, tax_amount, total_amount, placed_at, created_at, updated_at) "
-                + "VALUES (?, ?, ?, 'PENDING', 'Addr', 'INR', ?, ?, ?, ?, ?, ?, ?)",
+                + "VALUES (?, ?, ?, 'PLACED', 'Addr', 'INR', ?, ?, ?, ?, ?, ?, ?)",
                 id, customerId, restaurantId,
                 new BigDecimal("100.00"), new BigDecimal("20.00"),
                 new BigDecimal("5.00"), new BigDecimal("125.00"),

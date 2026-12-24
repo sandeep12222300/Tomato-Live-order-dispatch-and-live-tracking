@@ -180,7 +180,7 @@ class SchemaMigrationIntegrationTest {
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO orders (id, customer_id, restaurant_id, status, delivery_address, currency, "
                         + "subtotal_amount, delivery_fee, tax_amount, total_amount) "
-                        + "VALUES (?, ?, ?, 'PENDING', '12 MG Road', 'INR', ?, ?, ?, ?)",
+                        + "VALUES (?, ?, ?, 'PLACED', '12 MG Road', 'INR', ?, ?, ?, ?)",
                 id, customerId, restaurantId,
                 new BigDecimal("200.00"), new BigDecimal("30.00"),
                 new BigDecimal("10.00"), new BigDecimal("240.00"));
