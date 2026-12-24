@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.tomatolive</groupId>
+        <artifactId>tomatolive-parent</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>app</artifactId>
+    <name>TomatoLive App</name>
+    <description>Spring Boot application entry point — assembles all modules</description>
+
+    <dependencies>
+        <!-- All domain modules -->
+        <dependency>
+            <groupId>com.tomatolive</groupId>
+            <artifactId>common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tomatolive</groupId>
+            <artifactId>infrastructure</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tomatolive</groupId>
+            <artifactId>auth</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tomatolive</groupId>
+            <artifactId>customer</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tomatolive</groupId>
+            <artifactId>restaurant</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tomatolive</groupId>
+            <artifactId>rider</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tomatolive</groupId>
+            <artifactId>order</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tomatolive</groupId>
+            <artifactId>payment</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tomatolive</groupId>
+            <artifactId>dispatch</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tomatolive</groupId>
+            <artifactId>tracking</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tomatolive</groupId>
+            <artifactId>support</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tomatolive</groupId>
+            <artifactId>admin</artifactId>
+        </dependency>
+
+        <!-- Web + Validation + Actuator -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!-- OpenAPI / Swagger UI -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        </dependency>
+
+        <!-- H2 for context tests (avoids live DB requirement) -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Testcontainers for integration tests -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -1,0 +1,21 @@
+package com.tomatolive.order.presentation;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/orders")
+@Tag(name = "Orders", description = "Order lifecycle management")
+public class OrderController {
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Retrieve an order by ID")
+    public ResponseEntity<Void> getOrder(@PathVariable String id) {
+        return ResponseEntity.noContent().build();
+    }
+}
