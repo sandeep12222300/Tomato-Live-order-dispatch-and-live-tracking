@@ -80,6 +80,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/orders/**").hasAnyRole("CUSTOMER", "RESTAURANT", "ADMIN")
                         .requestMatchers("/api/v1/payments/**").hasAnyRole("CUSTOMER", "ADMIN")
                         .requestMatchers("/api/v1/tracking/**").hasAnyRole("CUSTOMER", "RIDER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/support/ask").hasAnyRole("CUSTOMER", "ADMIN")
                         .requestMatchers("/api/v1/support/**")
                         .hasAnyRole("CUSTOMER", "RESTAURANT", "RIDER", "ADMIN")
                         .anyRequest().authenticated())

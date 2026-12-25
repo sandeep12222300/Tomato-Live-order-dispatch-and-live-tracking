@@ -108,6 +108,12 @@ tomatolive:
     max-retries: ${DISPATCH_MAX_RETRIES:5}
     consumer-group: ${DISPATCH_CONSUMER_GROUP:dispatch-workers}
     consumer-name: ${DISPATCH_CONSUMER_NAME:worker-1}
+  support:
+    ai:
+      endpoint: ${AI_API_ENDPOINT:}
+      api-key: ${AI_API_KEY:}
+      model: ${AI_MODEL:gpt-4o-mini}
+      timeout-ms: ${AI_TIMEOUT_MS:5000}
 
 logging:
   level:
