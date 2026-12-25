@@ -7,6 +7,7 @@ import com.tomatolive.common.domain.exception.DomainRuleViolationException;
 import com.tomatolive.common.domain.exception.DuplicateResourceException;
 import com.tomatolive.common.domain.exception.ResourceNotFoundException;
 import com.tomatolive.common.domain.model.EntityId;
+import com.tomatolive.order.application.port.OrderAssignmentSyncPort;
 import com.tomatolive.order.application.port.OrderDirectoryPort;
 import com.tomatolive.order.application.port.OrderDirectoryPort.RestaurantSnapshot;
 import com.tomatolive.order.application.port.OrderEventRepository;
@@ -58,6 +59,7 @@ public class OrderManagementService {
     private final OrderOutboxPort outboxPort;
     private final OrderIdempotencyPort idempotencyPort;
     private final Optional<OrderStatusEventPublisher> statusEventPublisher;
+    private final Optional<OrderAssignmentSyncPort> assignmentSyncPort;
     private final ObjectMapper objectMapper;
 
     public OrderManagementService(OrderRepository orderRepository,
@@ -66,6 +68,7 @@ public class OrderManagementService {
                                   OrderOutboxPort outboxPort,
                                   OrderIdempotencyPort idempotencyPort,
                                   Optional<OrderStatusEventPublisher> statusEventPublisher,
+                                  Optional<OrderAssignmentSyncPort> assignmentSyncPort,
                                   ObjectMapper objectMapper) {
         this.orderRepository = orderRepository;
         this.orderEventRepository = orderEventRepository;
@@ -73,6 +76,7 @@ public class OrderManagementService {
         this.outboxPort = outboxPort;
         this.idempotencyPort = idempotencyPort;
         this.statusEventPublisher = statusEventPublisher;
+        this.assignmentSyncPort = assignmentSyncPort;
         this.objectMapper = objectMapper;
     }
 
@@ -188,6 +192,7 @@ public class OrderManagementService {
         if (updated.getStatus() == OrderStatus.READY) {
             outboxPort.publishOrderReady(updated, now);
         }
+        assignmentSyncPort.ifPresent(sync -> sync.onOrderStatusChanged(updated.getId(), updated.getStatus(), now));
 
         OrderResponse response = OrderResponse.from(updated);
         if (normalizedKey != null) {

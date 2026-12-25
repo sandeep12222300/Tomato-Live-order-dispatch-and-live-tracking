@@ -2,12 +2,15 @@ package com.tomatolive.app;
 
 import com.tomatolive.app.dispatch.DispatchEngineService;
 import com.tomatolive.app.dispatch.OfferAcceptanceService;
+import com.tomatolive.app.dispatch.OrderAssignmentSyncJdbcAdapter;
 import com.tomatolive.common.domain.exception.AccessDeniedException;
 import com.tomatolive.common.domain.exception.DuplicateResourceException;
 import com.tomatolive.common.domain.model.EntityId;
 import com.tomatolive.dispatch.domain.model.DispatchOffer;
+import com.tomatolive.order.domain.model.OrderStatus;
 import com.tomatolive.tracking.application.port.NearbyRiderFinder;
 import com.tomatolive.tracking.application.port.NearbyRiderFinder.NearbyRider;
+import com.tomatolive.tracking.application.port.RiderLocationRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -57,17 +60,23 @@ class DispatchConcurrencyIntegrationTest {
     @MockBean
     private NearbyRiderFinder nearbyRiderFinder;
 
+    @MockBean
+    private RiderLocationRepository riderLocationRepository;
+
     private final JdbcTemplate jdbc;
     private final OfferAcceptanceService acceptanceService;
     private final DispatchEngineService dispatchEngineService;
+    private final OrderAssignmentSyncJdbcAdapter assignmentSyncAdapter;
 
     @Autowired
     DispatchConcurrencyIntegrationTest(JdbcTemplate jdbc,
                                        OfferAcceptanceService acceptanceService,
-                                       DispatchEngineService dispatchEngineService) {
+                                       DispatchEngineService dispatchEngineService,
+                                       OrderAssignmentSyncJdbcAdapter assignmentSyncAdapter) {
         this.jdbc = jdbc;
         this.acceptanceService = acceptanceService;
         this.dispatchEngineService = dispatchEngineService;
+        this.assignmentSyncAdapter = assignmentSyncAdapter;
     }
 
     @DynamicPropertySource
@@ -194,6 +203,116 @@ class DispatchConcurrencyIntegrationTest {
         assertThat(jdbc.queryForObject(
                 "SELECT rider_id FROM dispatch_offers WHERE order_id = ? AND status = 'PENDING'",
                 UUID.class, orderId)).isEqualTo(next.riderId());
+    }
+
+    @Test
+    void fiftySimultaneousAcceptancesForSameOrderProduceExactlyOneWinner() throws Exception {
+        Fixture f = createFixture();
+        UUID orderId = insertReadyOrder(f.customerId(), f.restaurantId());
+        int contenders = 50;
+        List<RiderRef> riders = new java.util.ArrayList<>(contenders);
+        List<UUID> offers = new java.util.ArrayList<>(contenders);
+        for (int i = 0; i < contenders; i++) {
+            RiderRef rider = insertRider("AVAILABLE", 2);
+            riders.add(rider);
+            offers.add(insertOffer(orderId, rider.riderId(), 60));
+        }
+
+        CountDownLatch ready = new CountDownLatch(contenders);
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger wins = new AtomicInteger();
+        AtomicInteger conflicts = new AtomicInteger();
+
+        ExecutorService pool = Executors.newFixedThreadPool(contenders);
+        try {
+            List<Future<?>> futures = new java.util.ArrayList<>(contenders);
+            for (int i = 0; i < contenders; i++) {
+                final RiderRef r = riders.get(i);
+                final UUID offerId = offers.get(i);
+                futures.add(pool.submit(() -> runAccept(ready, start, r, offerId, wins, conflicts)));
+            }
+            ready.await();
+            start.countDown();
+            for (Future<?> future : futures) {
+                future.get();
+            }
+        } finally {
+            pool.shutdown();
+        }
+
+        assertThat(wins.get()).isEqualTo(1);
+        assertThat(conflicts.get()).isEqualTo(contenders - 1);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM rider_assignments WHERE order_id = ? AND status IN ('ACTIVE', 'PICKED_UP')",
+                Integer.class, orderId)).isEqualTo(1);
+    }
+
+    @Test
+    void riderCapacityStrictlyRespectedAcrossTwentyConcurrentOrdersAndReleasedOnDelivery() throws Exception {
+        Fixture f = createFixture();
+        int maxCapacity = 3;
+        int orderCount = 20;
+        RiderRef rider = insertRider("AVAILABLE", maxCapacity);
+        List<UUID> orders = new java.util.ArrayList<>(orderCount);
+        List<UUID> offers = new java.util.ArrayList<>(orderCount);
+        for (int i = 0; i < orderCount; i++) {
+            UUID orderId = insertReadyOrder(f.customerId(), f.restaurantId());
+            orders.add(orderId);
+            offers.add(insertOffer(orderId, rider.riderId(), 60));
+        }
+
+        CountDownLatch ready = new CountDownLatch(orderCount);
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger wins = new AtomicInteger();
+        AtomicInteger conflicts = new AtomicInteger();
+
+        ExecutorService pool = Executors.newFixedThreadPool(orderCount);
+        try {
+            List<Future<?>> futures = new java.util.ArrayList<>(orderCount);
+            for (int i = 0; i < orderCount; i++) {
+                final UUID offerId = offers.get(i);
+                futures.add(pool.submit(() -> runAccept(ready, start, rider, offerId, wins, conflicts)));
+            }
+            ready.await();
+            start.countDown();
+            for (Future<?> future : futures) {
+                future.get();
+            }
+        } finally {
+            pool.shutdown();
+        }
+
+        assertThat(wins.get()).isEqualTo(maxCapacity);
+        assertThat(conflicts.get()).isEqualTo(orderCount - maxCapacity);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM rider_assignments WHERE rider_id = ? AND status IN ('ACTIVE', 'PICKED_UP')",
+                Integer.class, rider.riderId())).isEqualTo(maxCapacity);
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM riders WHERE id = ?", String.class, rider.riderId()))
+                .isEqualTo("ON_DELIVERY");
+
+        // Completing one active delivery must release rider capacity and return rider to AVAILABLE
+        UUID assignedOrderId = jdbc.queryForObject(
+                "SELECT order_id FROM rider_assignments WHERE rider_id = ? AND status = 'ACTIVE' LIMIT 1",
+                UUID.class, rider.riderId());
+        assignmentSyncAdapter.onOrderStatusChanged(EntityId.of(assignedOrderId), OrderStatus.DELIVERED, Instant.now());
+
+        assertThat(jdbc.queryForObject(
+                "SELECT active_order_count FROM riders WHERE id = ?", Integer.class, rider.riderId()))
+                .isEqualTo(maxCapacity - 1);
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM riders WHERE id = ?", String.class, rider.riderId()))
+                .isEqualTo("AVAILABLE");
+
+        // Retry sweeper picks up a waiting READY order with no pending offer
+        UUID waitingOrder = insertReadyOrder(f.customerId(), f.restaurantId());
+        when(nearbyRiderFinder.findNearby(anyDouble(), anyDouble(), anyDouble(), anyInt()))
+                .thenReturn(List.of(new NearbyRider(EntityId.of(rider.riderId()), 12.97, 77.59, 0.4, Instant.now())));
+        int retriedOffers = dispatchEngineService.redispatchUnassignedReadyOrders(10);
+        assertThat(retriedOffers).isGreaterThanOrEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM dispatch_offers WHERE order_id = ? AND status = 'PENDING'",
+                Integer.class, waitingOrder)).isEqualTo(1);
     }
 
     private void runAccept(CountDownLatch ready,

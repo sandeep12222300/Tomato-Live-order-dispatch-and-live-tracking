@@ -44,7 +44,7 @@
         <springdoc.version>2.5.0</springdoc.version>
         <swagger-annotations.version>2.2.21</swagger-annotations.version>
         <jjwt.version>0.12.5</jjwt.version>
-        <testcontainers.version>1.19.8</testcontainers.version>
+        <testcontainers.version>1.21.4</testcontainers.version>
 
         <!-- Plugin versions -->
         <checkstyle.version>3.3.1</checkstyle.version>

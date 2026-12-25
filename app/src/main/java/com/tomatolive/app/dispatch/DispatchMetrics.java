@@ -18,6 +18,7 @@ public class DispatchMetrics {
     private final Counter eventsDlq;
     private final Counter outboxPublished;
     private final Counter outboxFailed;
+    private final Counter redispatchRetries;
 
     public DispatchMetrics(MeterRegistry registry) {
         this.offersCreated = registry.counter("dispatch.offers.created");
@@ -28,6 +29,7 @@ public class DispatchMetrics {
         this.eventsDlq = registry.counter("dispatch.events.dlq");
         this.outboxPublished = registry.counter("dispatch.outbox.published");
         this.outboxFailed = registry.counter("dispatch.outbox.failed");
+        this.redispatchRetries = registry.counter("dispatch.retries");
     }
 
     public void offerCreated() {
@@ -60,5 +62,9 @@ public class DispatchMetrics {
 
     public void outboxFailed() {
         outboxFailed.increment();
+    }
+
+    public void redispatchRetried() {
+        redispatchRetries.increment();
     }
 }

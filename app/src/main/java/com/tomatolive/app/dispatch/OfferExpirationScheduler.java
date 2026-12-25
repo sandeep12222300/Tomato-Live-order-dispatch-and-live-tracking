@@ -18,5 +18,6 @@ public class OfferExpirationScheduler {
     @Scheduled(fixedDelayString = "${tomatolive.dispatch.expiration-sweep-ms:5000}")
     public void sweep() {
         dispatchEngineService.expireAndRedispatch();
+        dispatchEngineService.redispatchUnassignedReadyOrders(50);
     }
 }

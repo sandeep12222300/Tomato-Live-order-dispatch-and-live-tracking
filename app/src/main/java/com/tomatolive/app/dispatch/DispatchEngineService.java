@@ -133,8 +133,40 @@ public class DispatchEngineService {
         // Expiration transaction commits BEFORE Redis GEO calls for next candidates
         List<EntityId> affectedOrders = expirePendingOffers();
         for (EntityId orderId : affectedOrders) {
+            metrics.redispatchRetried();
             dispatchOrder(orderId);
         }
+    }
+
+    /**
+     * Retries READY orders that currently have no active assignment and no pending offer,
+     * ensuring orders are never permanently dropped when all riders were temporarily busy or offline.
+     */
+    public int redispatchUnassignedReadyOrders(int batchSize) {
+        List<UUID> waitingOrders = jdbcTemplate.query("""
+                SELECT o.id
+                FROM orders o
+                WHERE o.status = 'READY'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM rider_assignments a
+                      WHERE a.order_id = o.id AND a.status IN ('ACTIVE', 'PICKED_UP'))
+                  AND NOT EXISTS (
+                      SELECT 1 FROM dispatch_offers d
+                      WHERE d.order_id = o.id AND d.status = 'PENDING')
+                ORDER BY o.updated_at ASC
+                LIMIT ?
+                """,
+                (rs, rowNum) -> rs.getObject("id", UUID.class),
+                batchSize);
+
+        int offered = 0;
+        for (UUID orderId : waitingOrders) {
+            metrics.redispatchRetried();
+            if (dispatchOrder(EntityId.of(orderId)).isPresent()) {
+                offered++;
+            }
+        }
+        return offered;
     }
 
     private Optional<DispatchOffer> createOfferSafely(EntityId orderId, EntityId riderId) {

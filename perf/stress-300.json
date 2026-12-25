@@ -1,0 +1,44 @@
+{
+  "runTag": "ca74c018",
+  "durationSeconds": 121.14,
+  "config": {
+    "baseUrl": "http://localhost:8080",
+    "riders": 100,
+    "orders": 300,
+    "riderCapacity": 3,
+    "concurrency": 25,
+    "pingIntervalMs": 5000,
+    "expireRate": 0.08
+  },
+  "results": {
+    "totalOrdersCreated": 300,
+    "ordersCreateFailed": 0,
+    "paymentsSucceeded": 300,
+    "ordersMarkedReady": 300,
+    "successfullyDispatchedOrders": 300,
+    "ordersDelivered": 300,
+    "failedAssignments": 66,
+    "duplicateAssignments": 0,
+    "riderCapacityViolations": 0,
+    "concurrentRaceRequests": 120,
+    "concurrentRaceConflicts": 146,
+    "concurrentRaceExtraWins": 0,
+    "averageDispatchLatencyMs": 40727.05,
+    "p95DispatchLatencyMs": 85327.89,
+    "expiredOffers": 0,
+    "expiredOffersObservedBySim": 86,
+    "intentionallySkippedOffers": 20,
+    "retryCounts": 0,
+    "offersCreatedDelta": 0,
+    "dlqDelta": 0,
+    "gpsPingsSent": 2400,
+    "gpsPingsFailed": 0,
+    "httpErrors5xxOrNetwork": 0,
+    "apiLatencyMs": {
+      "avg": 21.22,
+      "p50": 15.31,
+      "p95": 42.68,
+      "p99": 111.62
+    }
+  }
+}
