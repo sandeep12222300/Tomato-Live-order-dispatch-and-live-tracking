@@ -100,6 +100,10 @@ function average(values) {
 
 const runPhoneSeed = String(crypto.randomInt(100000, 999999));
 
+function secureRandom() {
+  return crypto.randomInt(0, 1_000_000) / 1_000_000;
+}
+
 function randomPhone(prefix, idx) {
   return `${prefix}${runPhoneSeed}${String(idx).padStart(4, '0')}`;
 }
@@ -110,9 +114,14 @@ function signWebhook(rawBody, secret) {
   return `t=${ts},v1=${sig}`;
 }
 
+function serializeBody(body) {
+  if (body === null) return undefined;
+  return typeof body === 'string' ? body : JSON.stringify(body);
+}
+
 async function httpJson(urlPath, { method = 'GET', body = null, token = null, headers = {}, metric = null } = {}) {
   const url = `${CONFIG.baseUrl}${urlPath}`;
-  const rawBody = body === null ? undefined : (typeof body === 'string' ? body : JSON.stringify(body));
+  const rawBody = serializeBody(body);
   const reqHeaders = {
     ...(rawBody !== undefined ? { 'Content-Type': 'application/json' } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -241,8 +250,8 @@ async function main() {
       return {
         id: prof.json.id,
         token: auth.token,
-        lat: baseRest.lat + (Math.random() - 0.5) * 0.015,
-        lon: baseRest.lon + (Math.random() - 0.5) * 0.015,
+        lat: baseRest.lat + (secureRandom() - 0.5) * 0.015,
+        lon: baseRest.lon + (secureRandom() - 0.5) * 0.015,
       };
     },
   );
@@ -272,8 +281,8 @@ async function main() {
   let stopBackground = false;
   const sendAllGps = async () => {
     await mapLimit(riders, Math.min(CONFIG.concurrency, 40), async (rider) => {
-      rider.lat += (Math.random() - 0.5) * 0.0008;
-      rider.lon += (Math.random() - 0.5) * 0.0008;
+      rider.lat += (secureRandom() - 0.5) * 0.0008;
+      rider.lon += (secureRandom() - 0.5) * 0.0008;
       const res = await httpJson(`/api/riders/${rider.id}/location`, {
         method: 'POST',
         token: rider.token,
@@ -357,103 +366,7 @@ async function main() {
   const deliveryTasks = [];
 
   while (Date.now() < deadline && completedOrderIds.size < stats.ordersMarkedReady) {
-    await mapLimit(riders, CONFIG.concurrency, async (rider) => {
-      const offersRes = await httpJson(`/api/riders/${rider.id}/offers`, { token: rider.token });
-      const offersList = Array.isArray(offersRes.json?.offers)
-        ? offersRes.json.offers
-        : (Array.isArray(offersRes.json) ? offersRes.json : null);
-      if (offersRes.status !== 200 || !offersList) return;
-
-      for (const rawOffer of offersList) {
-        const offer = {
-          id: rawOffer.offer_id ?? rawOffer.id,
-          orderId: rawOffer.order_id ?? rawOffer.orderId,
-          status: rawOffer.status,
-        };
-        if (!createdOrders.has(offer.orderId)) continue;
-        if (offer.status === 'EXPIRED' && !processedOfferIds.has(`exp:${offer.id}`)) {
-          processedOfferIds.add(`exp:${offer.id}`);
-          stats.expiredOffersObserved += 1;
-          continue;
-        }
-        if (offer.status !== 'PENDING' || processedOfferIds.has(offer.id)) continue;
-
-        // Intentionally ignore a configurable fraction of offers to exercise 30s expiration + redispatch
-        if (
-          CONFIG.expireRate > 0 &&
-          !skippedOfferIds.has(offer.id) &&
-          stats.intentionallySkippedOffers < Math.ceil(stats.ordersMarkedReady * CONFIG.expireRate) &&
-          Math.random() < CONFIG.expireRate
-        ) {
-          skippedOfferIds.add(offer.id);
-          stats.intentionallySkippedOffers += 1;
-          continue;
-        }
-        if (skippedOfferIds.has(offer.id)) continue;
-
-        processedOfferIds.add(offer.id);
-
-        // Fire 3 concurrent acceptance attempts for every 10th offer to verify idempotent conflict handling
-        const raceBurst = stats.ordersAssigned % 10 === 0 ? 3 : 1;
-        const responses = await Promise.all(
-          Array.from({ length: raceBurst }, () =>
-            httpJson(`/api/riders/${rider.id}/offers/${offer.id}/accept`, {
-              method: 'POST',
-              token: rider.token,
-            }),
-          ),
-        );
-        if (raceBurst > 1) stats.concurrentRaceRequests += raceBurst;
-
-        const wins = responses.filter((r) => r.status === 200);
-        const conflicts = responses.filter((r) => r.status === 409);
-        stats.concurrentRaceConflicts += conflicts.length;
-        if (wins.length > 1) stats.concurrentRaceExtraWins += wins.length - 1;
-
-        if (wins.length === 0) {
-          stats.failedAssignments += 1;
-          continue;
-        }
-
-        const rSet = assignedOrders.get(offer.orderId) ?? new Set();
-        rSet.add(rider.id);
-        assignedOrders.set(offer.orderId, rSet);
-        if (rSet.size > 1) stats.duplicateAssignments += 1;
-
-        const nextLoad = (activeOrderCounts.get(rider.id) ?? 0) + 1;
-        activeOrderCounts.set(rider.id, nextLoad);
-        if (nextLoad > CONFIG.riderCapacity) stats.capacityViolations += 1;
-
-        stats.ordersAssigned += 1;
-        const readyAt = readyTimestamps.get(offer.orderId);
-        if (readyAt !== undefined) {
-          dispatchLatencies.push(performance.now() - readyAt);
-        }
-
-        // Complete delivery shortly so capacity frees up for queued orders
-        const task = (async () => {
-          await new Promise((r) => setTimeout(r, CONFIG.deliveryDelayMs));
-          const pRes = await httpJson(`/api/orders/${offer.orderId}/status`, {
-            method: 'POST',
-            token: rider.token,
-            body: { status: 'PICKED_UP' },
-          });
-          if (pRes.status === 200) {
-            const dRes = await httpJson(`/api/orders/${offer.orderId}/status`, {
-              method: 'POST',
-              token: rider.token,
-              body: { status: 'DELIVERED' },
-            });
-            if (dRes.status === 200) {
-              completedOrderIds.add(offer.orderId);
-              stats.ordersDelivered += 1;
-              activeOrderCounts.set(rider.id, Math.max(0, (activeOrderCounts.get(rider.id) ?? 1) - 1));
-            }
-          }
-        })();
-        deliveryTasks.push(task);
-      }
-    });
+    await pollRidersOnce(riders, createdOrders, deliveryTasks);
 
     if (completedOrderIds.size < stats.ordersMarkedReady) {
       await new Promise((r) => setTimeout(r, CONFIG.pollIntervalMs));
@@ -537,7 +450,115 @@ async function main() {
   }
 }
 
-main().catch((err) => {
+function extractOffersList(payload) {
+  if (Array.isArray(payload?.offers)) return payload.offers;
+  if (Array.isArray(payload)) return payload;
+  return null;
+}
+
+function shouldSkipForExpiry(offerId) {
+  if (skippedOfferIds.has(offerId)) return true;
+  if (CONFIG.expireRate <= 0) return false;
+  const maxSkips = Math.ceil(stats.ordersMarkedReady * CONFIG.expireRate);
+  if (stats.intentionallySkippedOffers >= maxSkips) return false;
+  if (secureRandom() < CONFIG.expireRate) {
+    skippedOfferIds.add(offerId);
+    stats.intentionallySkippedOffers += 1;
+    return true;
+  }
+  return false;
+}
+
+async function completeDelivery(rider, orderId) {
+  await new Promise((r) => setTimeout(r, CONFIG.deliveryDelayMs));
+  const pRes = await httpJson(`/api/orders/${orderId}/status`, {
+    method: 'POST',
+    token: rider.token,
+    body: { status: 'PICKED_UP' },
+  });
+  if (pRes.status !== 200) return;
+
+  const dRes = await httpJson(`/api/orders/${orderId}/status`, {
+    method: 'POST',
+    token: rider.token,
+    body: { status: 'DELIVERED' },
+  });
+  if (dRes.status === 200) {
+    completedOrderIds.add(orderId);
+    stats.ordersDelivered += 1;
+    activeOrderCounts.set(rider.id, Math.max(0, (activeOrderCounts.get(rider.id) ?? 1) - 1));
+  }
+}
+
+async function processRiderOffer(rider, rawOffer, createdOrders, deliveryTasks) {
+  const offer = {
+    id: rawOffer.offer_id ?? rawOffer.id,
+    orderId: rawOffer.order_id ?? rawOffer.orderId,
+    status: rawOffer.status,
+  };
+  if (!createdOrders.has(offer.orderId)) return;
+  if (offer.status === 'EXPIRED' && !processedOfferIds.has(`exp:${offer.id}`)) {
+    processedOfferIds.add(`exp:${offer.id}`);
+    stats.expiredOffersObserved += 1;
+    return;
+  }
+  if (offer.status !== 'PENDING' || processedOfferIds.has(offer.id)) return;
+  if (shouldSkipForExpiry(offer.id)) return;
+
+  processedOfferIds.add(offer.id);
+
+  const raceBurst = stats.ordersAssigned % 10 === 0 ? 3 : 1;
+  const responses = await Promise.all(
+    Array.from({ length: raceBurst }, () =>
+      httpJson(`/api/riders/${rider.id}/offers/${offer.id}/accept`, {
+        method: 'POST',
+        token: rider.token,
+      }),
+    ),
+  );
+  if (raceBurst > 1) stats.concurrentRaceRequests += raceBurst;
+
+  const wins = responses.filter((r) => r.status === 200);
+  const conflicts = responses.filter((r) => r.status === 409);
+  stats.concurrentRaceConflicts += conflicts.length;
+  if (wins.length > 1) stats.concurrentRaceExtraWins += wins.length - 1;
+
+  if (wins.length === 0) {
+    stats.failedAssignments += 1;
+    return;
+  }
+
+  const rSet = assignedOrders.get(offer.orderId) ?? new Set();
+  rSet.add(rider.id);
+  assignedOrders.set(offer.orderId, rSet);
+  if (rSet.size > 1) stats.duplicateAssignments += 1;
+
+  const nextLoad = (activeOrderCounts.get(rider.id) ?? 0) + 1;
+  activeOrderCounts.set(rider.id, nextLoad);
+  if (nextLoad > CONFIG.riderCapacity) stats.capacityViolations += 1;
+
+  stats.ordersAssigned += 1;
+  const readyAt = readyTimestamps.get(offer.orderId);
+  if (readyAt !== undefined) {
+    dispatchLatencies.push(performance.now() - readyAt);
+  }
+  deliveryTasks.push(completeDelivery(rider, offer.orderId));
+}
+
+async function pollRidersOnce(riders, createdOrders, deliveryTasks) {
+  await mapLimit(riders, CONFIG.concurrency, async (rider) => {
+    const offersRes = await httpJson(`/api/riders/${rider.id}/offers`, { token: rider.token });
+    const offersList = extractOffersList(offersRes.json);
+    if (offersRes.status !== 200 || !offersList) return;
+    for (const rawOffer of offersList) {
+      await processRiderOffer(rider, rawOffer, createdOrders, deliveryTasks);
+    }
+  });
+}
+
+try {
+  await main();
+} catch (err) {
   console.error(err);
   process.exit(1);
-});
+}
