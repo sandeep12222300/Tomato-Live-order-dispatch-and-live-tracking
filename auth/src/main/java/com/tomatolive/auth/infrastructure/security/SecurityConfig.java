@@ -67,6 +67,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/me").authenticated()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/customers/**").hasAnyRole("CUSTOMER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/riders/*/location").hasRole("RIDER")
                         .requestMatchers("/api/v1/riders/**").hasAnyRole("RIDER", "ADMIN")
                         .requestMatchers("/api/v1/dispatch/**").hasAnyRole("RIDER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/restaurants")

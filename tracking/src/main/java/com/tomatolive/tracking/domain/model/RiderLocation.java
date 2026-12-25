@@ -3,19 +3,21 @@ package com.tomatolive.tracking.domain.model;
 import com.tomatolive.common.domain.model.EntityId;
 
 import java.time.Instant;
+import java.util.Objects;
 
 /**
- * Represents a rider's last known location snapshot.
- * Stored in Redis for low-latency reads.
+ * Immutable rider GPS snapshot stored in Redis GEO for low-latency tracking and dispatch.
  */
 public record RiderLocation(EntityId riderId, double latitude, double longitude, Instant recordedAt) {
 
     public RiderLocation {
-        if (latitude < -90 || latitude > 90) {
-            throw new IllegalArgumentException("Latitude must be between -90 and 90");
+        Objects.requireNonNull(riderId, "riderId must not be null");
+        Objects.requireNonNull(recordedAt, "recordedAt must not be null");
+        if (!Double.isFinite(latitude) || latitude < -90.0 || latitude > 90.0) {
+            throw new IllegalArgumentException("Latitude must be a finite number between -90 and 90");
         }
-        if (longitude < -180 || longitude > 180) {
-            throw new IllegalArgumentException("Longitude must be between -180 and 180");
+        if (!Double.isFinite(longitude) || longitude < -180.0 || longitude > 180.0) {
+            throw new IllegalArgumentException("Longitude must be a finite number between -180 and 180");
         }
     }
 }

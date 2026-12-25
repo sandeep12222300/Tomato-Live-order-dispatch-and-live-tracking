@@ -4,6 +4,7 @@ import com.tomatolive.common.domain.exception.AccessDeniedException;
 import com.tomatolive.common.domain.exception.DomainRuleViolationException;
 import com.tomatolive.common.domain.exception.DuplicateResourceException;
 import com.tomatolive.common.domain.exception.ResourceNotFoundException;
+import com.tomatolive.common.domain.exception.ServiceUnavailableException;
 import com.tomatolive.common.domain.exception.UnauthorizedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -99,6 +100,13 @@ public class GlobalExceptionHandler {
                 .collect(Collectors.joining(", "));
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
         problem.setType(URI.create("https://tomatolive.com/errors/validation-failed"));
+        return problem;
+    }
+
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ProblemDetail handleServiceUnavailable(ServiceUnavailableException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+        problem.setType(URI.create("https://tomatolive.com/errors/service-unavailable"));
         return problem;
     }
 

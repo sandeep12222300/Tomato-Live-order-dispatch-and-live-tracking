@@ -88,6 +88,9 @@ tomatolive:
     webhook:
       secret: ${WEBHOOK_SECRET}
       tolerance-seconds: ${WEBHOOK_TOLERANCE_SECONDS:300}
+  tracking:
+    silent-threshold-seconds: ${TRACKING_SILENT_THRESHOLD_SECONDS:60}
+    sweep-interval-ms: ${TRACKING_SWEEP_INTERVAL_MS:15000}
 
 logging:
   level:
