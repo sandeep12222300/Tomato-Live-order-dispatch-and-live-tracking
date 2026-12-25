@@ -61,6 +61,8 @@ services:
       dockerfile: Dockerfile
     container_name: tomatolive-app
     restart: unless-stopped
+    init: true
+    stop_grace_period: 35s
     depends_on:
       postgres:
         condition: service_healthy
@@ -77,6 +79,11 @@ services:
       JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-86400}
       WEBHOOK_SECRET: ${WEBHOOK_SECRET:?WEBHOOK_SECRET must be set}
       WEBHOOK_TOLERANCE_SECONDS: ${WEBHOOK_TOLERANCE_SECONDS:-300}
+      EVAL_ACTORS_ENABLED: ${EVAL_ACTORS_ENABLED:-false}
+      AI_API_ENDPOINT: ${AI_API_ENDPOINT:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-5000}
       SERVER_PORT: 8080
     ports:
       - "${APP_PORT:-8080}:8080"

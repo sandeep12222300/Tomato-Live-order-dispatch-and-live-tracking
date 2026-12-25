@@ -256,11 +256,11 @@ class FullStackPostgresRedisIntegrationTest {
         MvcResult offersResult = mockMvc.perform(get("/api/riders/" + riderId + "/offers")
                         .header("Authorization", rider.bearer()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].orderId").value(orderId))
-                .andExpect(jsonPath("$[0].status").value("PENDING"))
+                .andExpect(jsonPath("$.offers[0].order_id").value(orderId))
+                .andExpect(jsonPath("$.offers[0].status").value("PENDING"))
                 .andReturn();
         String offerId = objectMapper.readTree(offersResult.getResponse().getContentAsString())
-                .get(0).get("id").asText();
+                .get("offers").get(0).get("offer_id").asText();
 
         mockMvc.perform(post("/api/riders/" + riderId + "/offers/" + offerId + "/accept")
                         .header("Authorization", rider.bearer()))

@@ -1,5 +1,6 @@
 package com.tomatolive.app.dispatch;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.tomatolive.app.dispatch.OfferAcceptanceService.AcceptanceResult;
 import com.tomatolive.auth.domain.model.AuthenticatedUser;
 import com.tomatolive.auth.domain.model.Role;
@@ -46,12 +47,12 @@ public class RiderOffersController {
 
     @GetMapping("/api/riders/{id}/offers")
     @Operation(summary = "List dispatch offers for the authenticated rider")
-    public ResponseEntity<List<OfferResponse>> listOffers(@PathVariable UUID id) {
+    public ResponseEntity<OffersEnvelope> listOffers(@PathVariable UUID id) {
         verifyCallerOwnsRider(id);
         List<OfferResponse> offers = offerRepository.findByRiderId(EntityId.of(id)).stream()
                 .map(OfferResponse::from)
                 .toList();
-        return ResponseEntity.ok(offers);
+        return ResponseEntity.ok(new OffersEnvelope(offers));
     }
 
     @PostMapping("/api/riders/{id}/offers/{offerId}/accept")
@@ -81,14 +82,24 @@ public class RiderOffersController {
         return caller;
     }
 
+    /**
+     * Envelope matching the external evaluation contract:
+     * {@code {"offers": [{"offer_id": "...", "order_id": "..."}]}}.
+     */
+    public record OffersEnvelope(List<OfferResponse> offers) {
+    }
+
+    /**
+     * Individual offer item containing snake_case evaluation keys and offer lifecycle metadata.
+     */
     public record OfferResponse(
-            String id,
-            String orderId,
-            String riderId,
+            @JsonProperty("offer_id") String offerId,
+            @JsonProperty("order_id") String orderId,
+            @JsonProperty("rider_id") String riderId,
             OfferStatus status,
-            Instant offeredAt,
-            Instant expiresAt,
-            Instant respondedAt) {
+            @JsonProperty("offered_at") Instant offeredAt,
+            @JsonProperty("expires_at") Instant expiresAt,
+            @JsonProperty("responded_at") Instant respondedAt) {
 
         static OfferResponse from(DispatchOffer offer) {
             return new OfferResponse(

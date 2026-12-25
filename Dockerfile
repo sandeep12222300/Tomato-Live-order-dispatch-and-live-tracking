@@ -27,8 +27,8 @@ RUN mvn -B dependency:go-offline -q
 COPY . .
 RUN mvn -B package -pl app -am -DskipTests -q
 
-# Extract layered JAR for optimal Docker caching
-RUN java -Djarmode=layertools -jar app/target/*.jar extract --destination app/target/extracted
+# Extract layered JAR using Spring Boot 3.3+ tools mode
+RUN java -Djarmode=tools -jar app/target/*.jar extract --layers --launcher --destination app/target/extracted
 
 # ── Stage 2: Runtime ──────────────────────────────────────────────────────────
 FROM eclipse-temurin:21-jre-alpine AS runtime

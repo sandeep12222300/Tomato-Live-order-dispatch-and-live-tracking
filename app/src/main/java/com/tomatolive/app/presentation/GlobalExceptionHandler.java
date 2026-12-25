@@ -8,6 +8,7 @@ import com.tomatolive.common.domain.exception.ServiceUnavailableException;
 import com.tomatolive.common.domain.exception.UnauthorizedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -30,67 +31,49 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail handleNotFound(ResourceNotFoundException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
-        problem.setType(URI.create("https://tomatolive.com/errors/not-found"));
+        ProblemDetail problem = problem(HttpStatus.NOT_FOUND, ex.getMessage(), "not-found");
         problem.setProperty("resourceType", ex.getResourceType());
         return problem;
     }
 
     @ExceptionHandler(DomainRuleViolationException.class)
     public ProblemDetail handleDomainViolation(DomainRuleViolationException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
-        problem.setType(URI.create("https://tomatolive.com/errors/domain-rule-violation"));
-        return problem;
+        return problem(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), "domain-rule-violation");
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ProblemDetail handleAccessDenied(AccessDeniedException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
-        problem.setType(URI.create("https://tomatolive.com/errors/access-denied"));
-        return problem;
+        return problem(HttpStatus.FORBIDDEN, ex.getMessage(), "access-denied");
     }
 
     @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
     public ProblemDetail handleSpringAccessDenied(org.springframework.security.access.AccessDeniedException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Access denied");
-        problem.setType(URI.create("https://tomatolive.com/errors/access-denied"));
-        return problem;
+        return problem(HttpStatus.FORBIDDEN, "Access denied", "access-denied");
     }
 
     @ExceptionHandler(UnauthorizedException.class)
     public ProblemDetail handleUnauthorized(UnauthorizedException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
-        problem.setType(URI.create("https://tomatolive.com/errors/unauthorized"));
-        return problem;
+        return problem(HttpStatus.UNAUTHORIZED, ex.getMessage(), "unauthorized");
     }
 
     @ExceptionHandler(DuplicateResourceException.class)
     public ProblemDetail handleDuplicate(DuplicateResourceException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
-        problem.setType(URI.create("https://tomatolive.com/errors/conflict"));
-        return problem;
+        return problem(HttpStatus.CONFLICT, ex.getMessage(), "conflict");
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
-        problem.setType(URI.create("https://tomatolive.com/errors/bad-request"));
-        return problem;
+        return problem(HttpStatus.BAD_REQUEST, ex.getMessage(), "bad-request");
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ProblemDetail handleUnreadableBody(HttpMessageNotReadableException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Malformed request payload");
-        problem.setType(URI.create("https://tomatolive.com/errors/bad-request"));
-        return problem;
+        return problem(HttpStatus.BAD_REQUEST, "Malformed request payload", "bad-request");
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
-                HttpStatus.BAD_REQUEST, "Invalid parameter value for " + ex.getName());
-        problem.setType(URI.create("https://tomatolive.com/errors/bad-request"));
-        return problem;
+        return problem(HttpStatus.BAD_REQUEST, "Invalid parameter value for " + ex.getName(), "bad-request");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -98,24 +81,27 @@ public class GlobalExceptionHandler {
         String detail = ex.getBindingResult().getFieldErrors().stream()
                 .map(fe -> fe.getField() + ": " + fe.getDefaultMessage())
                 .collect(Collectors.joining(", "));
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
-        problem.setType(URI.create("https://tomatolive.com/errors/validation-failed"));
-        return problem;
+        return problem(HttpStatus.BAD_REQUEST, detail, "validation-failed");
     }
 
     @ExceptionHandler(ServiceUnavailableException.class)
     public ProblemDetail handleServiceUnavailable(ServiceUnavailableException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
-        problem.setType(URI.create("https://tomatolive.com/errors/service-unavailable"));
-        return problem;
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), "service-unavailable");
     }
 
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnexpected(Exception ex) {
         LOG.error("Unhandled exception", ex);
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
-                HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
-        problem.setType(URI.create("https://tomatolive.com/errors/internal"));
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", "internal");
+    }
+
+    private static ProblemDetail problem(HttpStatus status, String detail, String slug) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setType(URI.create("https://tomatolive.com/errors/" + slug));
+        String correlationId = MDC.get("correlationId");
+        if (correlationId != null && !correlationId.isBlank()) {
+            problem.setProperty("correlationId", correlationId);
+        }
         return problem;
     }
 }

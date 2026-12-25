@@ -359,9 +359,17 @@ async function main() {
   while (Date.now() < deadline && completedOrderIds.size < stats.ordersMarkedReady) {
     await mapLimit(riders, CONFIG.concurrency, async (rider) => {
       const offersRes = await httpJson(`/api/riders/${rider.id}/offers`, { token: rider.token });
-      if (offersRes.status !== 200 || !Array.isArray(offersRes.json)) return;
+      const offersList = Array.isArray(offersRes.json?.offers)
+        ? offersRes.json.offers
+        : (Array.isArray(offersRes.json) ? offersRes.json : null);
+      if (offersRes.status !== 200 || !offersList) return;
 
-      for (const offer of offersRes.json) {
+      for (const rawOffer of offersList) {
+        const offer = {
+          id: rawOffer.offer_id ?? rawOffer.id,
+          orderId: rawOffer.order_id ?? rawOffer.orderId,
+          status: rawOffer.status,
+        };
         if (!createdOrders.has(offer.orderId)) continue;
         if (offer.status === 'EXPIRED' && !processedOfferIds.has(`exp:${offer.id}`)) {
           processedOfferIds.add(`exp:${offer.id}`);
