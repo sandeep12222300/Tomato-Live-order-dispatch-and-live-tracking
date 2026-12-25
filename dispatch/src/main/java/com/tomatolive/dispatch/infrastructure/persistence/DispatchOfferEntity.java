@@ -7,6 +7,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -15,7 +16,10 @@ import java.util.UUID;
  * JPA mapping for the {@code dispatch_offers} table.
  */
 @Entity
-@Table(name = "dispatch_offers")
+@Table(name = "dispatch_offers",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uq_dispatch_offers_order_rider",
+                columnNames = {"order_id", "rider_id"}))
 public class DispatchOfferEntity {
 
     @Id

@@ -34,6 +34,12 @@ public class RestaurantEntity {
     @Column(name = "is_open", nullable = false)
     private boolean open;
 
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -83,6 +89,14 @@ public class RestaurantEntity {
 
     public boolean isOpen() {
         return open;
+    }
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
     }
 
     public Instant getCreatedAt() {

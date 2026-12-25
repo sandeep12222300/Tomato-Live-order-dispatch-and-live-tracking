@@ -48,4 +48,13 @@ class DispatchDomainTest {
                 AssignmentStatus.PICKED_UP, NOW, NOW.minusSeconds(5), null, NOW, NOW))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void offerStateMachineEnforcesPendingToTerminalOnly() {
+        assertThat(OfferStatus.PENDING.canTransitionTo(OfferStatus.ACCEPTED)).isTrue();
+        assertThat(OfferStatus.PENDING.canTransitionTo(OfferStatus.EXPIRED)).isTrue();
+        assertThat(OfferStatus.PENDING.canTransitionTo(OfferStatus.REJECTED)).isTrue();
+        assertThat(OfferStatus.EXPIRED.canTransitionTo(OfferStatus.ACCEPTED)).isFalse();
+        assertThat(OfferStatus.ACCEPTED.isTerminal()).isTrue();
+    }
 }

@@ -6,11 +6,15 @@ import com.tomatolive.dispatch.domain.model.RiderAssignment;
 import java.util.Optional;
 
 /**
- * Outbound port: rider assignment persistence.
+ * Repository port for rider assignments.
  */
-public interface DispatchRepository {
+public interface RiderAssignmentRepository {
 
     RiderAssignment save(RiderAssignment assignment);
 
+    Optional<RiderAssignment> findById(EntityId id);
+
     Optional<RiderAssignment> findActiveByOrderId(EntityId orderId);
+
+    int countActiveByRiderId(EntityId riderId);
 }
