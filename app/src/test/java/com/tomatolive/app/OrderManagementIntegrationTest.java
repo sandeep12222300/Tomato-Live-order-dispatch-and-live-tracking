@@ -42,7 +42,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "management.health.redis.enabled=false",
         "tomatolive.security.jwt.secret=test-secret-key-that-is-long-enough-for-hmac-256",
         "tomatolive.security.jwt.ttl-seconds=3600",
-        "tomatolive.security.jwt.issuer=tomatolive"
+        "tomatolive.security.jwt.issuer=tomatolive",
+        "tomatolive.payment.webhook.secret=whsec_test_secret"
 })
 class OrderManagementIntegrationTest {
 

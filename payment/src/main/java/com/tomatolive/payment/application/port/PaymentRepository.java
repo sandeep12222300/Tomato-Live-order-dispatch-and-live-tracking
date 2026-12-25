@@ -14,5 +14,5 @@ public interface PaymentRepository {
 
     Optional<Payment> findById(EntityId id);
 
-    Optional<Payment> findByOrderId(EntityId orderId);
+    Optional<Payment> findByOrderIdForUpdate(EntityId orderId);
 }

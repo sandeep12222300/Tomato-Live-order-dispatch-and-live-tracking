@@ -1,5 +1,6 @@
 package com.tomatolive.order.infrastructure.persistence;
 
+import com.tomatolive.order.domain.model.OrderPaymentStatus;
 import com.tomatolive.order.domain.model.OrderStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -33,6 +34,13 @@ public class OrderEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 32)
     private OrderStatus status;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", nullable = false, length = 32)
+    private OrderPaymentStatus paymentStatus;
+
+    @Column(name = "paid_at")
+    private Instant paidAt;
 
     @Column(name = "delivery_address", nullable = false, length = 500)
     private String deliveryAddress;
@@ -77,10 +85,32 @@ public class OrderEntity {
                        Instant placedAt,
                        Instant createdAt,
                        Instant updatedAt) {
+        this(id, customerId, restaurantId, status, OrderPaymentStatus.AWAITING_PAYMENT, null,
+                deliveryAddress, currency, subtotalAmount, deliveryFee, taxAmount, totalAmount,
+                placedAt, createdAt, updatedAt);
+    }
+
+    public OrderEntity(UUID id,
+                       UUID customerId,
+                       UUID restaurantId,
+                       OrderStatus status,
+                       OrderPaymentStatus paymentStatus,
+                       Instant paidAt,
+                       String deliveryAddress,
+                       String currency,
+                       BigDecimal subtotalAmount,
+                       BigDecimal deliveryFee,
+                       BigDecimal taxAmount,
+                       BigDecimal totalAmount,
+                       Instant placedAt,
+                       Instant createdAt,
+                       Instant updatedAt) {
         this.id = id;
         this.customerId = customerId;
         this.restaurantId = restaurantId;
         this.status = status;
+        this.paymentStatus = paymentStatus;
+        this.paidAt = paidAt;
         this.deliveryAddress = deliveryAddress;
         this.currency = currency;
         this.subtotalAmount = subtotalAmount;
@@ -106,6 +136,14 @@ public class OrderEntity {
 
     public OrderStatus getStatus() {
         return status;
+    }
+
+    public OrderPaymentStatus getPaymentStatus() {
+        return paymentStatus;
+    }
+
+    public Instant getPaidAt() {
+        return paidAt;
     }
 
     public String getDeliveryAddress() {

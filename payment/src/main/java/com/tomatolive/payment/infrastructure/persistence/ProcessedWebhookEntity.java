@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -12,7 +13,10 @@ import java.util.UUID;
  * JPA mapping for the {@code processed_webhooks} deduplication table.
  */
 @Entity
-@Table(name = "processed_webhooks")
+@Table(name = "processed_webhooks",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uq_processed_webhooks_provider_event",
+                columnNames = {"provider", "external_event_id"}))
 public class ProcessedWebhookEntity {
 
     @Id

@@ -43,4 +43,13 @@ class PaymentDomainTest {
                 EntityId.generate(), "stripe", "evt_123", "payment.captured", "sha256", NOW);
         assertThat(valid.externalEventId()).isEqualTo("evt_123");
     }
+
+    @Test
+    void paymentStatusTransitionsEnforceLifecycle() {
+        assertThat(PaymentStatus.PENDING.canTransitionTo(PaymentStatus.CAPTURED)).isTrue();
+        assertThat(PaymentStatus.PENDING.canTransitionTo(PaymentStatus.FAILED)).isTrue();
+        assertThat(PaymentStatus.CAPTURED.canTransitionTo(PaymentStatus.REFUNDED)).isTrue();
+        assertThat(PaymentStatus.FAILED.canTransitionTo(PaymentStatus.CAPTURED)).isFalse();
+        assertThat(PaymentStatus.REFUNDED.isTerminal()).isTrue();
+    }
 }

@@ -59,7 +59,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "management.health.redis.enabled=false",
         "tomatolive.security.jwt.secret=test-secret-key-that-is-long-enough-for-hmac-256",
         "tomatolive.security.jwt.ttl-seconds=3600",
-        "tomatolive.security.jwt.issuer=tomatolive"
+        "tomatolive.security.jwt.issuer=tomatolive",
+        "tomatolive.payment.webhook.secret=whsec_test_secret"
 })
 class AuthSecurityIntegrationTest {
 
@@ -303,9 +304,9 @@ class AuthSecurityIntegrationTest {
     private UUID insertOrder(UUID customerId, UUID restaurantId) {
         UUID id = UUID.randomUUID();
         Timestamp now = Timestamp.from(Instant.now());
-        jdbc.update("INSERT INTO orders (id, customer_id, restaurant_id, status, delivery_address, currency, "
-                + "subtotal_amount, delivery_fee, tax_amount, total_amount, placed_at, created_at, updated_at) "
-                + "VALUES (?, ?, ?, 'PLACED', 'Addr', 'INR', ?, ?, ?, ?, ?, ?, ?)",
+        jdbc.update("INSERT INTO orders (id, customer_id, restaurant_id, status, payment_status, delivery_address, "
+                + "currency, subtotal_amount, delivery_fee, tax_amount, total_amount, placed_at, created_at, "
+                + "updated_at) VALUES (?, ?, ?, 'PLACED', 'AWAITING_PAYMENT', 'Addr', 'INR', ?, ?, ?, ?, ?, ?, ?)",
                 id, customerId, restaurantId,
                 new BigDecimal("100.00"), new BigDecimal("20.00"),
                 new BigDecimal("5.00"), new BigDecimal("125.00"),
