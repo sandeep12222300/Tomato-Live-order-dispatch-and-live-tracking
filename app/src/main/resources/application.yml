@@ -91,6 +91,10 @@ tomatolive:
   tracking:
     silent-threshold-seconds: ${TRACKING_SILENT_THRESHOLD_SECONDS:60}
     sweep-interval-ms: ${TRACKING_SWEEP_INTERVAL_MS:15000}
+    sse-timeout-ms: ${TRACKING_SSE_TIMEOUT_MS:1800000}
+    sse-heartbeat-ms: ${TRACKING_SSE_HEARTBEAT_MS:15000}
+    pubsub:
+      enabled: ${TRACKING_PUBSUB_ENABLED:true}
   dispatch:
     search-radius-km: ${DISPATCH_SEARCH_RADIUS_KM:10.0}
     max-candidates: ${DISPATCH_MAX_CANDIDATES:50}

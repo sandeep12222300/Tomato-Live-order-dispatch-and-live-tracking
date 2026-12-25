@@ -1,5 +1,6 @@
 package com.tomatolive.app.dispatch;
 
+import com.tomatolive.app.tracking.OrderTrackingService;
 import com.tomatolive.common.domain.exception.AccessDeniedException;
 import com.tomatolive.common.domain.exception.DuplicateResourceException;
 import com.tomatolive.common.domain.exception.ResourceNotFoundException;
@@ -43,27 +44,36 @@ public class OfferAcceptanceService {
     private final RiderAssignmentRepository assignmentRepository;
     private final DispatchMetrics metrics;
     private final TransactionTemplate transactionTemplate;
+    private final OrderTrackingService trackingService;
 
     public OfferAcceptanceService(JdbcTemplate jdbcTemplate,
                                   EntityManager entityManager,
                                   DispatchOfferRepository offerRepository,
                                   RiderAssignmentRepository assignmentRepository,
                                   DispatchMetrics metrics,
-                                  TransactionTemplate transactionTemplate) {
+                                  TransactionTemplate transactionTemplate,
+                                  OrderTrackingService trackingService) {
         this.jdbcTemplate = jdbcTemplate;
         this.entityManager = entityManager;
         this.offerRepository = offerRepository;
         this.assignmentRepository = assignmentRepository;
         this.metrics = metrics;
         this.transactionTemplate = transactionTemplate;
+        this.trackingService = trackingService;
     }
 
     public AcceptanceResult acceptOffer(UUID riderId, UUID offerId, UUID callerUserId) {
+        AcceptanceResult result;
         try {
-            return transactionTemplate.execute(status -> acceptInTransaction(riderId, offerId, callerUserId));
+            result = transactionTemplate.execute(status -> acceptInTransaction(riderId, offerId, callerUserId));
         } catch (DataIntegrityViolationException ex) {
             throw new DuplicateResourceException("Order already has an active assignment");
         }
+        if (result != null) {
+            trackingService.publishRiderAssignedWithInitialEta(
+                    UUID.fromString(result.orderId()), riderId, result.assignedAt());
+        }
+        return result;
     }
 
     private AcceptanceResult acceptInTransaction(UUID riderId, UUID offerId, UUID callerUserId) {

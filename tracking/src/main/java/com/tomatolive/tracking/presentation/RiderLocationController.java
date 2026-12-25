@@ -1,8 +1,10 @@
 package com.tomatolive.tracking.presentation;
 
 import com.tomatolive.common.domain.model.EntityId;
+import com.tomatolive.tracking.application.port.LocationUpdateBroadcastPort;
 import com.tomatolive.tracking.application.service.LocationIngestionService;
 import com.tomatolive.tracking.application.service.LocationIngestionService.IngestionResult;
+import com.tomatolive.tracking.domain.model.RiderLocation;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -26,9 +29,12 @@ import java.util.UUID;
 public class RiderLocationController {
 
     private final LocationIngestionService ingestionService;
+    private final Optional<LocationUpdateBroadcastPort> broadcastPort;
 
-    public RiderLocationController(LocationIngestionService ingestionService) {
+    public RiderLocationController(LocationIngestionService ingestionService,
+                                   Optional<LocationUpdateBroadcastPort> broadcastPort) {
         this.ingestionService = ingestionService;
+        this.broadcastPort = broadcastPort;
     }
 
     @PostMapping("/api/riders/{id}/location")
@@ -36,11 +42,16 @@ public class RiderLocationController {
     public ResponseEntity<IngestionResult> updateLocation(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateLocationRequest request) {
+        EntityId riderId = EntityId.of(id);
         IngestionResult result = ingestionService.ingest(
-                EntityId.of(id),
+                riderId,
                 request.latitude(),
                 request.longitude(),
                 request.timestamp());
+        if ("accepted".equals(result.status())) {
+            broadcastPort.ifPresent(port -> port.broadcastLocationUpdate(
+                    new RiderLocation(riderId, result.latitude(), result.longitude(), result.recordedAt())));
+        }
         return ResponseEntity.ok(result);
     }
 

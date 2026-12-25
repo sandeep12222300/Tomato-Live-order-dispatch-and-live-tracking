@@ -14,6 +14,7 @@ import com.tomatolive.order.application.port.OrderIdempotencyPort;
 import com.tomatolive.order.application.port.OrderIdempotencyPort.StoredIdempotencyResponse;
 import com.tomatolive.order.application.port.OrderOutboxPort;
 import com.tomatolive.order.application.port.OrderRepository;
+import com.tomatolive.order.application.port.OrderStatusEventPublisher;
 import com.tomatolive.order.application.service.OrderCommands.CommandOutcome;
 import com.tomatolive.order.application.service.OrderCommands.CreateOrderCommand;
 import com.tomatolive.order.application.service.OrderCommands.TransitionOrderCommand;
@@ -27,6 +28,8 @@ import com.tomatolive.order.domain.model.OrderStateMachine;
 import com.tomatolive.order.domain.model.OrderStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -54,6 +57,7 @@ public class OrderManagementService {
     private final OrderDirectoryPort directoryPort;
     private final OrderOutboxPort outboxPort;
     private final OrderIdempotencyPort idempotencyPort;
+    private final Optional<OrderStatusEventPublisher> statusEventPublisher;
     private final ObjectMapper objectMapper;
 
     public OrderManagementService(OrderRepository orderRepository,
@@ -61,12 +65,14 @@ public class OrderManagementService {
                                   OrderDirectoryPort directoryPort,
                                   OrderOutboxPort outboxPort,
                                   OrderIdempotencyPort idempotencyPort,
+                                  Optional<OrderStatusEventPublisher> statusEventPublisher,
                                   ObjectMapper objectMapper) {
         this.orderRepository = orderRepository;
         this.orderEventRepository = orderEventRepository;
         this.directoryPort = directoryPort;
         this.outboxPort = outboxPort;
         this.idempotencyPort = idempotencyPort;
+        this.statusEventPublisher = statusEventPublisher;
         this.objectMapper = objectMapper;
     }
 
@@ -188,7 +194,23 @@ public class OrderManagementService {
             idempotencyPort.store(scope, normalizedKey, requestHash, HTTP_OK,
                     toJson(response), now, now.plus(IDEMPOTENCY_TTL));
         }
+        publishStatusAfterCommit(updated.getId(), updated.getStatus(), now);
         return new CommandOutcome(response, false);
+    }
+
+    private void publishStatusAfterCommit(EntityId orderId, OrderStatus status, Instant now) {
+        statusEventPublisher.ifPresent(publisher -> {
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        publisher.publishOrderStatusChanged(orderId, status, now);
+                    }
+                });
+            } else {
+                publisher.publishOrderStatusChanged(orderId, status, now);
+            }
+        });
     }
 
     @Transactional(readOnly = true)

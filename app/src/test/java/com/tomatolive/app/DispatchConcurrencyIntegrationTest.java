@@ -78,6 +78,7 @@ class DispatchConcurrencyIntegrationTest {
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
         registry.add("spring.flyway.enabled", () -> "true");
         registry.add("management.health.redis.enabled", () -> "false");
+        registry.add("tomatolive.tracking.pubsub.enabled", () -> "false");
         registry.add("tomatolive.security.jwt.secret", () -> "dispatch-test-secret-key-at-least-32-chars");
         registry.add("tomatolive.security.jwt.ttl-seconds", () -> "3600");
         registry.add("tomatolive.payment.webhook.secret", () -> "whsec_test_secret");

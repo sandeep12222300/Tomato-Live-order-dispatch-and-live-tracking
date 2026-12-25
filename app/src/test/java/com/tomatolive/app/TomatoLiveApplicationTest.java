@@ -28,6 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.flyway.enabled=false",
         "management.health.redis.enabled=false",
+        "tomatolive.tracking.pubsub.enabled=false",
         "tomatolive.security.jwt.secret=test-secret-key-that-is-long-enough-for-hmac",
         "tomatolive.security.jwt.ttl-seconds=3600",
         "tomatolive.security.jwt.issuer=tomatolive",
