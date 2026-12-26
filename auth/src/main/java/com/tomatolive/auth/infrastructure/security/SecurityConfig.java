@@ -90,6 +90,7 @@ public class SecurityConfig {
                     auth
                             .requestMatchers(PUBLIC_PATHS).permitAll()
                             .requestMatchers("/api/v1/auth/me").authenticated()
+                            .requestMatchers("/actuator/metrics", "/actuator/metrics/**").hasRole("ADMIN")
                             .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                             .requestMatchers(HttpMethod.POST, "/api/customers").hasRole("CUSTOMER")
                             .requestMatchers(HttpMethod.GET, "/api/customers/me").hasRole("CUSTOMER")
@@ -114,6 +115,7 @@ public class SecurityConfig {
                             .requestMatchers("/api/orders/**").hasAnyRole("CUSTOMER", "RESTAURANT", "RIDER", "ADMIN")
                             .requestMatchers("/api/v1/orders/**").hasAnyRole("CUSTOMER", "RESTAURANT", "ADMIN")
                             .requestMatchers("/api/v1/payments/**").hasAnyRole("CUSTOMER", "ADMIN")
+                            .requestMatchers("/api/v1/tracking/riders/nearby").hasRole("ADMIN")
                             .requestMatchers("/api/v1/tracking/**").hasAnyRole("CUSTOMER", "RIDER", "ADMIN")
                             .requestMatchers(HttpMethod.POST, "/api/support/ask").hasAnyRole("CUSTOMER", "ADMIN")
                             .requestMatchers("/api/v1/support/**")

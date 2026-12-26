@@ -37,6 +37,7 @@ public class ExternalAiProvider implements AiProvider {
     private final String endpoint;
     private final String apiKey;
     private final String model;
+    private final long timeoutMs;
 
     public ExternalAiProvider(
             ObjectMapper objectMapper,
@@ -48,8 +49,9 @@ public class ExternalAiProvider implements AiProvider {
         this.endpoint = endpoint == null ? "" : endpoint.trim();
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.model = model;
+        this.timeoutMs = timeoutMs > 0 ? timeoutMs : 5000L;
         this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofMillis(timeoutMs))
+                .connectTimeout(Duration.ofMillis(this.timeoutMs))
                 .build();
     }
 
@@ -76,7 +78,7 @@ public class ExternalAiProvider implements AiProvider {
                     .uri(URI.create(endpoint))
                     .header("Content-Type", "application/json")
                     .header("Authorization", "Bearer " + apiKey)
-                    .timeout(Duration.ofSeconds(5))
+                    .timeout(Duration.ofMillis(timeoutMs))
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(requestBody)))
                     .build();
 

@@ -12,6 +12,7 @@ import com.tomatolive.order.domain.model.OrderStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -65,7 +66,9 @@ public class OrderController {
                 request.currency(),
                 request.items().stream()
                         .map(i -> new OrderItemInput(i.menuItemId(), i.name(), i.quantity(), i.unitPrice()))
-                        .toList());
+                        .toList(),
+                request.deliveryLatitude(),
+                request.deliveryLongitude());
         CommandOutcome outcome = orderService.createOrder(command, idempotencyKey, actor);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .header(HEADER_IDEMPOTENCY_REPLAYED, Boolean.toString(outcome.replayed()))
@@ -97,7 +100,9 @@ public class OrderController {
             @NotNull UUID restaurantId,
             @NotBlank @Size(max = 500) String deliveryAddress,
             @Size(min = 3, max = 3) String currency,
-            @NotEmpty List<@Valid OrderItemRequest> items) {
+            @NotEmpty List<@Valid OrderItemRequest> items,
+            @DecimalMin("-90.0") @DecimalMax("90.0") Double deliveryLatitude,
+            @DecimalMin("-180.0") @DecimalMax("180.0") Double deliveryLongitude) {
     }
 
     public record OrderItemRequest(

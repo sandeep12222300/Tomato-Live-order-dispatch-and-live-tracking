@@ -1,7 +1,7 @@
 import { api } from './api';
 
 export async function listRiderOffers(riderId) {
-  const { data } = await api.get(`/api/riders/${riderId}/offers`);
+  const { data } = await api.get(`/api/riders/${riderId}/offers`, { params: { status: 'ALL' } });
   return Array.isArray(data?.offers) ? data.offers : [];
 }
 

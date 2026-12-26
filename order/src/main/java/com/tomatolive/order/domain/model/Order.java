@@ -20,7 +20,10 @@ public final class Order {
     private final EntityId customerId;
     private final EntityId restaurantId;
     private final OrderStatus status;
+    private final OrderPaymentStatus paymentStatus;
     private final String deliveryAddress;
+    private final Double deliveryLatitude;
+    private final Double deliveryLongitude;
     private final String currency;
     private final List<OrderItem> items;
     private final BigDecimal subtotalAmount;
@@ -45,13 +48,37 @@ public final class Order {
                  Instant placedAt,
                  Instant createdAt,
                  Instant updatedAt) {
+        this(id, customerId, restaurantId, status, OrderPaymentStatus.AWAITING_PAYMENT,
+                deliveryAddress, null, null, currency, items,
+                subtotalAmount, deliveryFee, taxAmount, totalAmount, placedAt, createdAt, updatedAt);
+    }
+
+    public Order(EntityId id,
+                 EntityId customerId,
+                 EntityId restaurantId,
+                 OrderStatus status,
+                 OrderPaymentStatus paymentStatus,
+                 String deliveryAddress,
+                 Double deliveryLatitude,
+                 Double deliveryLongitude,
+                 String currency,
+                 List<OrderItem> items,
+                 BigDecimal subtotalAmount,
+                 BigDecimal deliveryFee,
+                 BigDecimal taxAmount,
+                 BigDecimal totalAmount,
+                 Instant placedAt,
+                 Instant createdAt,
+                 Instant updatedAt) {
         this.id = Objects.requireNonNull(id, "id must not be null");
         this.customerId = Objects.requireNonNull(customerId, "customerId must not be null");
         this.restaurantId = Objects.requireNonNull(restaurantId, "restaurantId must not be null");
         this.status = Objects.requireNonNull(status, "status must not be null");
+        this.paymentStatus = paymentStatus == null ? OrderPaymentStatus.AWAITING_PAYMENT : paymentStatus;
         if (deliveryAddress == null || deliveryAddress.isBlank()) {
             throw new IllegalArgumentException("deliveryAddress must not be blank");
         }
+        validateDeliveryCoordinates(deliveryLatitude, deliveryLongitude);
         if (currency == null || !ISO_CURRENCY.matcher(currency).matches()) {
             throw new IllegalArgumentException("currency must be an uppercase 3-letter ISO 4217 code");
         }
@@ -74,6 +101,8 @@ public final class Order {
             throw new IllegalArgumentException("totalAmount must equal subtotalAmount + deliveryFee + taxAmount");
         }
         this.deliveryAddress = deliveryAddress.trim();
+        this.deliveryLatitude = deliveryLatitude;
+        this.deliveryLongitude = deliveryLongitude;
         this.currency = currency;
         this.items = List.copyOf(items);
         this.subtotalAmount = subtotalAmount;
@@ -83,6 +112,19 @@ public final class Order {
         this.placedAt = Objects.requireNonNull(placedAt, "placedAt must not be null");
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
         this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
+    }
+
+    private static void validateDeliveryCoordinates(Double latitude, Double longitude) {
+        if ((latitude == null) != (longitude == null)) {
+            throw new IllegalArgumentException(
+                    "deliveryLatitude and deliveryLongitude must both be provided or both omitted");
+        }
+        if (latitude != null && (!Double.isFinite(latitude) || latitude < -90.0 || latitude > 90.0)) {
+            throw new IllegalArgumentException("deliveryLatitude must be between -90 and 90");
+        }
+        if (longitude != null && (!Double.isFinite(longitude) || longitude < -180.0 || longitude > 180.0)) {
+            throw new IllegalArgumentException("deliveryLongitude must be between -180 and 180");
+        }
     }
 
     private static void validateNonNegative(BigDecimal amount, String fieldName) {
@@ -107,8 +149,20 @@ public final class Order {
         return status;
     }
 
+    public OrderPaymentStatus getPaymentStatus() {
+        return paymentStatus;
+    }
+
     public String getDeliveryAddress() {
         return deliveryAddress;
+    }
+
+    public Double getDeliveryLatitude() {
+        return deliveryLatitude;
+    }
+
+    public Double getDeliveryLongitude() {
+        return deliveryLongitude;
     }
 
     public String getCurrency() {

@@ -53,7 +53,8 @@ public class EtaLookupTool implements SupportTool {
     @Override
     public SupportToolResult execute(UUID orderId) {
         List<DestRow> rows = jdbcTemplate.query("""
-                SELECT r.latitude AS rest_lat, r.longitude AS rest_lon,
+                SELECT o.status, r.latitude AS rest_lat, r.longitude AS rest_lon,
+                       o.delivery_latitude AS deliv_lat, o.delivery_longitude AS deliv_lon,
                        (SELECT a.rider_id FROM rider_assignments a
                         WHERE a.order_id = o.id AND a.status IN ('ACTIVE', 'PICKED_UP')
                         LIMIT 1) AS active_rider_id
@@ -62,8 +63,11 @@ public class EtaLookupTool implements SupportTool {
                 WHERE o.id = ?
                 """,
                 (rs, rowNum) -> new DestRow(
+                        rs.getString("status"),
                         (Double) rs.getObject("rest_lat"),
                         (Double) rs.getObject("rest_lon"),
+                        (Double) rs.getObject("deliv_lat"),
+                        (Double) rs.getObject("deliv_lon"),
                         rs.getObject("active_rider_id", UUID.class)),
                 orderId);
 
@@ -76,18 +80,33 @@ public class EtaLookupTool implements SupportTool {
         }
 
         RiderLocation loc = locationRepository.findByRiderId(EntityId.of(row.activeRiderId())).orElse(null);
-        EtaEstimate estimate = etaCalculator.estimate(loc, row.restLat(), row.restLon(), Instant.now());
+        boolean headingToCustomer = "PICKED_UP".equals(row.status());
+        boolean hasDeliveryCoords = row.delivLat() != null && row.delivLon() != null;
+        Double targetLat = headingToCustomer && hasDeliveryCoords ? row.delivLat() : row.restLat();
+        Double targetLon = headingToCustomer && hasDeliveryCoords ? row.delivLon() : row.restLon();
+        String targetType = headingToCustomer
+                ? (hasDeliveryCoords ? "DELIVERY_ADDRESS" : "RESTAURANT_FALLBACK")
+                : "RESTAURANT";
+
+        EtaEstimate estimate = etaCalculator.estimate(loc, targetLat, targetLon, Instant.now());
         if (!estimate.available()) {
-            return new SupportToolResult(TOOL_NAME, false, Map.of(), estimate.reason());
+            return new SupportToolResult(TOOL_NAME, false, Map.of("target", targetType), estimate.reason());
         }
 
         Map<String, Object> facts = new LinkedHashMap<>();
         facts.put("etaMinutes", estimate.etaMinutes());
         facts.put("distanceKm", estimate.distanceKm());
         facts.put("method", estimate.method());
+        facts.put("target", targetType);
         return new SupportToolResult(TOOL_NAME, true, facts, null);
     }
 
-    private record DestRow(Double restLat, Double restLon, UUID activeRiderId) {
+    private record DestRow(
+            String status,
+            Double restLat,
+            Double restLon,
+            Double delivLat,
+            Double delivLon,
+            UUID activeRiderId) {
     }
 }

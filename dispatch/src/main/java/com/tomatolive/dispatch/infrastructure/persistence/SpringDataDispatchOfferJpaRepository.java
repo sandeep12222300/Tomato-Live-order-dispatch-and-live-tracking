@@ -24,6 +24,8 @@ public interface SpringDataDispatchOfferJpaRepository extends JpaRepository<Disp
 
     List<DispatchOfferEntity> findByRiderIdOrderByOfferedAtDesc(UUID riderId);
 
+    List<DispatchOfferEntity> findByRiderIdAndStatusOrderByOfferedAtDesc(UUID riderId, OfferStatus status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM DispatchOfferEntity o WHERE o.status = :status AND o.expiresAt <= :now")
     List<DispatchOfferEntity> findExpiredForUpdate(@Param("status") OfferStatus status,

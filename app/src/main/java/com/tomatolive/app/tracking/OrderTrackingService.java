@@ -10,6 +10,7 @@ import com.tomatolive.tracking.domain.model.RiderLocation;
 import com.tomatolive.tracking.domain.model.TrackingEvent;
 import com.tomatolive.tracking.domain.model.TrackingEventType;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -29,28 +30,31 @@ import java.util.UUID;
 @Service
 public class OrderTrackingService {
 
-    private static final Duration STALE_GPS_THRESHOLD = Duration.ofSeconds(60);
-
+    private final Duration staleGpsThreshold;
     private final JdbcTemplate jdbcTemplate;
     private final RiderLocationRepository locationRepository;
     private final TrackingEventPublisher eventPublisher;
     private final EtaCalculator etaCalculator;
 
     @Autowired
-    public OrderTrackingService(JdbcTemplate jdbcTemplate,
-                                RiderLocationRepository locationRepository,
-                                TrackingEventPublisher eventPublisher,
-                                Optional<RoutingDistanceProvider> routingProvider) {
+    public OrderTrackingService(
+            JdbcTemplate jdbcTemplate,
+            RiderLocationRepository locationRepository,
+            TrackingEventPublisher eventPublisher,
+            Optional<RoutingDistanceProvider> routingProvider,
+            @Value("${tomatolive.tracking.silent-threshold-seconds:60}") long silentThresholdSeconds) {
         this.jdbcTemplate = jdbcTemplate;
         this.locationRepository = locationRepository;
         this.eventPublisher = eventPublisher;
         this.etaCalculator = new EtaCalculator(routingProvider.orElse(null));
+        this.staleGpsThreshold = Duration.ofSeconds(silentThresholdSeconds);
     }
 
     public Optional<OrderTrackContext> loadOrderTrackContext(UUID orderId) {
         List<OrderTrackContext> rows = jdbcTemplate.query("""
                 SELECT o.id, o.status, o.payment_status, c.user_id AS customer_user_id,
                        r.latitude AS rest_lat, r.longitude AS rest_lon,
+                       o.delivery_latitude AS deliv_lat, o.delivery_longitude AS deliv_lon,
                        (SELECT a.rider_id FROM rider_assignments a
                         WHERE a.order_id = o.id AND a.status IN ('ACTIVE', 'PICKED_UP')
                         LIMIT 1) AS active_rider_id
@@ -66,6 +70,8 @@ public class OrderTrackingService {
                         rs.getObject("customer_user_id", UUID.class),
                         (Double) rs.getObject("rest_lat"),
                         (Double) rs.getObject("rest_lon"),
+                        (Double) rs.getObject("deliv_lat"),
+                        (Double) rs.getObject("deliv_lon"),
                         rs.getObject("active_rider_id", UUID.class)),
                 orderId);
         return rows.stream().findFirst();
@@ -92,7 +98,9 @@ public class OrderTrackingService {
                 : locationRepository.findByRiderId(EntityId.of(ctx.activeRiderId())).orElse(null);
 
         events.add(buildLocationEvent(ctx.orderId(), ctx.activeRiderId(), riderLocation, now));
-        events.add(buildEtaEvent(ctx.orderId(), riderLocation, ctx.restaurantLat(), ctx.restaurantLon(), now));
+        DestinationTarget target = selectEtaDestination(
+                ctx.status(), ctx.restaurantLat(), ctx.restaurantLon(), ctx.deliveryLat(), ctx.deliveryLon());
+        events.add(buildEtaEvent(ctx.orderId(), riderLocation, target, now));
         return events;
     }
 
@@ -112,14 +120,15 @@ public class OrderTrackingService {
         OrderTrackContext ctx = loadOrderTrackContext(orderId).orElse(null);
         eventPublisher.publish(buildLocationEvent(orderId, riderId, location, timestamp));
         if (ctx != null) {
-            eventPublisher.publish(buildEtaEvent(orderId, location, ctx.restaurantLat(), ctx.restaurantLon(),
-                    timestamp));
+            DestinationTarget target = selectEtaDestination(
+                    "ASSIGNED", ctx.restaurantLat(), ctx.restaurantLon(), ctx.deliveryLat(), ctx.deliveryLon());
+            eventPublisher.publish(buildEtaEvent(orderId, location, target, timestamp));
         }
     }
 
     public void publishRiderLocationForActiveOrders(EntityId riderId, RiderLocation location) {
         List<ActiveOrderDest> orders = jdbcTemplate.query("""
-                SELECT o.id, r.latitude, r.longitude
+                SELECT o.id, o.status, r.latitude, r.longitude, o.delivery_latitude, o.delivery_longitude
                 FROM rider_assignments a
                 JOIN orders o ON o.id = a.order_id
                 JOIN restaurants r ON r.id = o.restaurant_id
@@ -127,15 +136,19 @@ public class OrderTrackingService {
                 """,
                 (rs, rowNum) -> new ActiveOrderDest(
                         rs.getObject("id", UUID.class),
+                        rs.getString("status"),
                         (Double) rs.getObject("latitude"),
-                        (Double) rs.getObject("longitude")),
+                        (Double) rs.getObject("longitude"),
+                        (Double) rs.getObject("delivery_latitude"),
+                        (Double) rs.getObject("delivery_longitude")),
                 riderId.value());
 
         Instant now = location.recordedAt();
         for (ActiveOrderDest order : orders) {
             eventPublisher.publish(buildLocationEvent(order.orderId(), riderId.value(), location, now));
-            eventPublisher.publish(buildEtaEvent(
-                    order.orderId(), location, order.latitude(), order.longitude(), now));
+            DestinationTarget target = selectEtaDestination(
+                    order.status(), order.restLat(), order.restLon(), order.deliveryLat(), order.deliveryLon());
+            eventPublisher.publish(buildEtaEvent(order.orderId(), location, target, now));
         }
     }
 
@@ -148,7 +161,7 @@ public class OrderTrackingService {
         if (location == null) {
             data.put("available", false);
             data.put("reason", "GPS_UNAVAILABLE");
-        } else if (Duration.between(location.recordedAt(), now).compareTo(STALE_GPS_THRESHOLD) > 0) {
+        } else if (Duration.between(location.recordedAt(), now).compareTo(staleGpsThreshold) > 0) {
             data.put("available", false);
             data.put("reason", "GPS_STALE");
             data.put("recordedAt", location.recordedAt().toString());
@@ -165,13 +178,13 @@ public class OrderTrackingService {
 
     private TrackingEvent buildEtaEvent(UUID orderId,
                                         RiderLocation location,
-                                        Double destLat,
-                                        Double destLon,
+                                        DestinationTarget target,
                                         Instant now) {
-        EtaEstimate estimate = etaCalculator.estimate(location, destLat, destLon, now);
+        EtaEstimate estimate = etaCalculator.estimate(location, target.latitude(), target.longitude(), now);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("orderId", orderId.toString());
         data.put("available", estimate.available());
+        data.put("target", target.targetType());
         if (estimate.available()) {
             data.put("etaMinutes", estimate.etaMinutes());
             data.put("distanceKm", estimate.distanceKm());
@@ -184,6 +197,23 @@ public class OrderTrackingService {
                 TrackingEventType.ETA_UPDATE, data, now);
     }
 
+    static DestinationTarget selectEtaDestination(String orderStatus,
+                                                  Double restLat,
+                                                  Double restLon,
+                                                  Double deliveryLat,
+                                                  Double deliveryLon) {
+        if ("PICKED_UP".equals(orderStatus)) {
+            if (deliveryLat != null && deliveryLon != null) {
+                return new DestinationTarget(deliveryLat, deliveryLon, "DELIVERY_ADDRESS");
+            }
+            return new DestinationTarget(restLat, restLon, "RESTAURANT_FALLBACK");
+        }
+        return new DestinationTarget(restLat, restLon, "RESTAURANT");
+    }
+
+    /**
+     * Snapshot context used when opening an SSE stream for an order.
+     */
     public record OrderTrackContext(
             UUID orderId,
             String status,
@@ -191,9 +221,20 @@ public class OrderTrackingService {
             UUID customerUserId,
             Double restaurantLat,
             Double restaurantLon,
+            Double deliveryLat,
+            Double deliveryLon,
             UUID activeRiderId) {
     }
 
-    private record ActiveOrderDest(UUID orderId, Double latitude, Double longitude) {
+    record DestinationTarget(Double latitude, Double longitude, String targetType) {
+    }
+
+    private record ActiveOrderDest(
+            UUID orderId,
+            String status,
+            Double restLat,
+            Double restLon,
+            Double deliveryLat,
+            Double deliveryLon) {
     }
 }

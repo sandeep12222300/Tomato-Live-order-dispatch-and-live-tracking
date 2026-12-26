@@ -24,6 +24,7 @@ import java.util.UUID;
 public class OutboxRelayScheduler {
 
     static final String STREAM_ORDER_READY = "dispatch:order-ready";
+    static final String STREAM_PAYMENT_EVENTS = "payments:events";
 
     private static final Logger LOG = LoggerFactory.getLogger(OutboxRelayScheduler.class);
 
@@ -51,7 +52,7 @@ public class OutboxRelayScheduler {
         List<OutboxRow> rows = jdbcTemplate.query("""
                 SELECT id, aggregate_id, event_type, payload, retry_count
                 FROM outbox_events
-                WHERE status = 'PENDING' AND event_type = 'ORDER_READY'
+                WHERE status = 'PENDING' AND event_type IN ('ORDER_READY', 'PAYMENT_SUCCEEDED')
                 ORDER BY created_at ASC
                 LIMIT ?
                 """,
@@ -70,12 +71,16 @@ public class OutboxRelayScheduler {
 
     private void publishSingle(OutboxRow row) {
         try {
+            String targetStream = "PAYMENT_SUCCEEDED".equals(row.eventType())
+                    ? STREAM_PAYMENT_EVENTS
+                    : STREAM_ORDER_READY;
+            String idField = "PAYMENT_SUCCEEDED".equals(row.eventType()) ? "paymentId" : "orderId";
             Map<String, String> message = Map.of(
                     "outboxId", row.id().toString(),
                     "eventType", row.eventType(),
-                    "orderId", row.aggregateId().toString(),
+                    idField, row.aggregateId().toString(),
                     "payload", row.payload());
-            redisTemplate.opsForStream().add(StreamRecords.string(message).withStreamKey(STREAM_ORDER_READY));
+            redisTemplate.opsForStream().add(StreamRecords.string(message).withStreamKey(targetStream));
 
             jdbcTemplate.update(
                     "UPDATE outbox_events SET status = 'PUBLISHED', published_at = ? "

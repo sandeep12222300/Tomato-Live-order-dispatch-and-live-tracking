@@ -74,13 +74,17 @@ public class OnboardingController {
         UUID id = UUID.randomUUID();
         Timestamp now = Timestamp.from(Instant.now());
         boolean isOpen = request.open() == null || request.open();
-        jdbcTemplate.update("""
-                INSERT INTO restaurants (id, owner_user_id, name, address, phone_number, is_open,
-                                         latitude, longitude, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                id, caller.userId().value(), request.name().trim(), request.address().trim(),
-                request.phoneNumber().trim(), isOpen, request.latitude(), request.longitude(), now, now);
+        try {
+            jdbcTemplate.update("""
+                    INSERT INTO restaurants (id, owner_user_id, name, address, phone_number, is_open,
+                                             latitude, longitude, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    id, caller.userId().value(), request.name().trim(), request.address().trim(),
+                    request.phoneNumber().trim(), isOpen, request.latitude(), request.longitude(), now, now);
+        } catch (DataIntegrityViolationException ex) {
+            throw new DuplicateResourceException("Restaurant profile could not be created due to a conflict");
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(new RestaurantProfileResponse(
                 id.toString(), caller.userId().toString(), request.name().trim(),
                 request.latitude(), request.longitude(), isOpen));

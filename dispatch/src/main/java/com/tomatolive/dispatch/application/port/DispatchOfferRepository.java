@@ -2,6 +2,7 @@ package com.tomatolive.dispatch.application.port;
 
 import com.tomatolive.common.domain.model.EntityId;
 import com.tomatolive.dispatch.domain.model.DispatchOffer;
+import com.tomatolive.dispatch.domain.model.OfferStatus;
 
 import java.time.Instant;
 import java.util.List;
@@ -20,6 +21,8 @@ public interface DispatchOfferRepository {
     Optional<DispatchOffer> findByIdForUpdate(EntityId id);
 
     List<DispatchOffer> findByRiderId(EntityId riderId);
+
+    List<DispatchOffer> findByRiderIdAndStatus(EntityId riderId, OfferStatus status);
 
     List<DispatchOffer> findPendingExpiredForUpdate(Instant databaseNow);
 

@@ -547,7 +547,7 @@ async function processRiderOffer(rider, rawOffer, createdOrders, deliveryTasks) 
 
 async function pollRidersOnce(riders, createdOrders, deliveryTasks) {
   await mapLimit(riders, CONFIG.concurrency, async (rider) => {
-    const offersRes = await httpJson(`/api/riders/${rider.id}/offers`, { token: rider.token });
+    const offersRes = await httpJson(`/api/riders/${rider.id}/offers?status=ALL`, { token: rider.token });
     const offersList = extractOffersList(offersRes.json);
     if (offersRes.status !== 200 || !offersList) return;
     for (const rawOffer of offersList) {

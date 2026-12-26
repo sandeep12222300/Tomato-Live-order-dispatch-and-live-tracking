@@ -5,6 +5,7 @@ import com.tomatolive.support.application.port.SupportTool;
 import com.tomatolive.support.application.port.SupportToolResult;
 import com.tomatolive.tracking.application.port.RiderLocationRepository;
 import com.tomatolive.tracking.domain.model.RiderLocation;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -25,15 +26,17 @@ public class RiderLocationTool implements SupportTool {
 
     public static final String TOOL_NAME = "rider_location";
 
-    private static final Duration STALE_THRESHOLD = Duration.ofSeconds(60);
-
+    private final Duration staleThreshold;
     private final JdbcTemplate jdbcTemplate;
     private final RiderLocationRepository locationRepository;
 
-    public RiderLocationTool(JdbcTemplate jdbcTemplate,
-                             RiderLocationRepository locationRepository) {
+    public RiderLocationTool(
+            JdbcTemplate jdbcTemplate,
+            RiderLocationRepository locationRepository,
+            @Value("${tomatolive.tracking.silent-threshold-seconds:60}") long silentThresholdSeconds) {
         this.jdbcTemplate = jdbcTemplate;
         this.locationRepository = locationRepository;
+        this.staleThreshold = Duration.ofSeconds(silentThresholdSeconds);
     }
 
     @Override
@@ -70,7 +73,7 @@ public class RiderLocationTool implements SupportTool {
 
         RiderLocation loc = locationOpt.get();
         Instant now = Instant.now();
-        if (Duration.between(loc.recordedAt(), now).compareTo(STALE_THRESHOLD) > 0) {
+        if (Duration.between(loc.recordedAt(), now).compareTo(staleThreshold) > 0) {
             return new SupportToolResult(TOOL_NAME, false,
                     Map.of("assigned", true, "riderId", riderId.toString(),
                             "recordedAt", loc.recordedAt().toString()),

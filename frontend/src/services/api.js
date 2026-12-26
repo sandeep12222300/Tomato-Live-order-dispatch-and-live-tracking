@@ -45,7 +45,8 @@ export function extractApiError(error) {
     return 'Request timed out. Please verify the backend is running.';
   }
   if (error?.message === 'Network Error') {
-    return 'Cannot reach the Tomato Live backend. Ensure it is running on http://localhost:8080.';
+    const target = API_BASE_URL || 'configured API endpoint';
+    return `Cannot reach the Tomato Live backend (${target}). Please verify the server is running.`;
   }
   return error?.message || 'Unexpected error occurred';
 }

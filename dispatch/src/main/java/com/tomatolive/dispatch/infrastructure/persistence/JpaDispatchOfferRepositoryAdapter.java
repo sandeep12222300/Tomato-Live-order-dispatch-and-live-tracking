@@ -47,6 +47,13 @@ public class JpaDispatchOfferRepositoryAdapter implements DispatchOfferRepositor
     }
 
     @Override
+    public List<DispatchOffer> findByRiderIdAndStatus(EntityId riderId, OfferStatus status) {
+        return jpaRepository.findByRiderIdAndStatusOrderByOfferedAtDesc(riderId.value(), status).stream()
+                .map(JpaDispatchOfferRepositoryAdapter::toDomain)
+                .toList();
+    }
+
+    @Override
     public List<DispatchOffer> findPendingExpiredForUpdate(Instant databaseNow) {
         return jpaRepository.findExpiredForUpdate(OfferStatus.PENDING, databaseNow).stream()
                 .map(JpaDispatchOfferRepositoryAdapter::toDomain)

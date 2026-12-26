@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Loader2, RefreshCw, Store, XCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -13,16 +13,22 @@ export default function RestaurantDashboard() {
 
   const [orders, setOrders] = useState([]);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const selectedOrderIdRef = useRef(null);
   const [loading, setLoading] = useState(true);
   const [actingId, setActingId] = useState(null);
+
+  useEffect(() => {
+    selectedOrderIdRef.current = selectedOrder?.id || null;
+  }, [selectedOrder?.id]);
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
     try {
       const list = await listOrders();
       setOrders(list);
-      if (selectedOrder) {
-        const refreshed = await getOrder(selectedOrder.id).catch(() => null);
+      const currentSelectedId = selectedOrderIdRef.current;
+      if (currentSelectedId) {
+        const refreshed = await getOrder(currentSelectedId).catch(() => null);
         if (refreshed) setSelectedOrder(refreshed);
       } else if (list.length > 0) {
         const detail = await getOrder(list[0].id).catch(() => null);
@@ -33,13 +39,13 @@ export default function RestaurantDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [toast, selectedOrder?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [toast]);
 
   useEffect(() => {
     loadOrders();
     const timer = setInterval(loadOrders, 8000);
     return () => clearInterval(timer);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loadOrders]);
 
   const handleSelect = async (orderId) => {
     try {

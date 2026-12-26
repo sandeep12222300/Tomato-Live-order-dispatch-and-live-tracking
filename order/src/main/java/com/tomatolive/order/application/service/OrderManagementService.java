@@ -23,10 +23,12 @@ import com.tomatolive.order.domain.model.Order;
 import com.tomatolive.order.domain.model.OrderActorRole;
 import com.tomatolive.order.domain.model.OrderEvent;
 import com.tomatolive.order.domain.model.OrderItem;
+import com.tomatolive.order.domain.model.OrderPaymentStatus;
 import com.tomatolive.order.domain.model.OrderPricing;
 import com.tomatolive.order.domain.model.OrderPricing.PricingBreakdown;
 import com.tomatolive.order.domain.model.OrderStateMachine;
 import com.tomatolive.order.domain.model.OrderStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -61,6 +63,7 @@ public class OrderManagementService {
     private final Optional<OrderStatusEventPublisher> statusEventPublisher;
     private final Optional<OrderAssignmentSyncPort> assignmentSyncPort;
     private final ObjectMapper objectMapper;
+    private final boolean requirePaymentBeforeAccept;
 
     public OrderManagementService(OrderRepository orderRepository,
                                   OrderEventRepository orderEventRepository,
@@ -69,7 +72,9 @@ public class OrderManagementService {
                                   OrderIdempotencyPort idempotencyPort,
                                   Optional<OrderStatusEventPublisher> statusEventPublisher,
                                   Optional<OrderAssignmentSyncPort> assignmentSyncPort,
-                                  ObjectMapper objectMapper) {
+                                  ObjectMapper objectMapper,
+                                  @Value("${tomatolive.order.require-payment-before-accept:true}")
+                                  boolean requirePaymentBeforeAccept) {
         this.orderRepository = orderRepository;
         this.orderEventRepository = orderEventRepository;
         this.directoryPort = directoryPort;
@@ -78,6 +83,7 @@ public class OrderManagementService {
         this.statusEventPublisher = statusEventPublisher;
         this.assignmentSyncPort = assignmentSyncPort;
         this.objectMapper = objectMapper;
+        this.requirePaymentBeforeAccept = requirePaymentBeforeAccept;
     }
 
     @Transactional
@@ -121,7 +127,10 @@ public class OrderManagementService {
                 customerId,
                 restaurant.id(),
                 OrderStatus.PLACED,
+                OrderPaymentStatus.AWAITING_PAYMENT,
                 command.deliveryAddress(),
+                command.deliveryLatitude(),
+                command.deliveryLongitude(),
                 currency,
                 items,
                 pricing.subtotal(),
@@ -172,8 +181,16 @@ public class OrderManagementService {
         Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", orderId.toString()));
 
-        verifyOwnershipForAction(order, actor, true);
+        verifyOwnershipForAction(order, actor);
         OrderStateMachine.validateTransition(order.getStatus(), command.targetStatus(), actor.role());
+        if (requirePaymentBeforeAccept
+                && order.getStatus() == OrderStatus.PLACED
+                && command.targetStatus() == OrderStatus.ACCEPTED
+                && order.getPaymentStatus() != OrderPaymentStatus.PAID) {
+            throw new DomainRuleViolationException(
+                    "Order cannot be accepted before payment succeeds (current payment status: "
+                            + order.getPaymentStatus() + ")");
+        }
 
         Instant now = Instant.now();
         OrderStatus previousStatus = order.getStatus();
@@ -222,11 +239,11 @@ public class OrderManagementService {
     public OrderResponse getOrder(EntityId orderId, CurrentActor actor) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", orderId.toString()));
-        verifyOwnershipForAction(order, actor, false);
+        verifyOwnershipForAction(order, actor);
         return OrderResponse.from(order);
     }
 
-    private void verifyOwnershipForAction(Order order, CurrentActor actor, boolean isTransition) {
+    private void verifyOwnershipForAction(Order order, CurrentActor actor) {
         switch (actor.role()) {
             case ADMIN -> {
             }
@@ -247,10 +264,7 @@ public class OrderManagementService {
             }
             case RIDER -> {
                 Optional<EntityId> assignedRiderUser = directoryPort.findActiveAssignedRiderUserId(order.getId());
-                if (assignedRiderUser.isPresent() && !actor.userId().equals(assignedRiderUser.get())) {
-                    throw new AccessDeniedException("Rider is not assigned to this order");
-                }
-                if (!isTransition && assignedRiderUser.isEmpty()) {
+                if (assignedRiderUser.isEmpty() || !actor.userId().equals(assignedRiderUser.get())) {
                     throw new AccessDeniedException("Rider is not assigned to this order");
                 }
             }

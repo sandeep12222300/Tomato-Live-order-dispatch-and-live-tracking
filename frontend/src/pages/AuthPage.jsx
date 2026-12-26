@@ -104,6 +104,8 @@ export default function AuthPage() {
     }
   };
 
+  const showEvalMode = import.meta.env.DEV || import.meta.env.VITE_SHOW_EVAL_MODE === 'true';
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
       <div className="w-full max-w-md space-y-6">
@@ -279,37 +281,39 @@ export default function AuthPage() {
           </form>
         </div>
 
-        <div className="card p-4">
-          <button
-            type="button"
-            onClick={() => setEvalOpen((v) => !v)}
-            className="flex w-full items-center justify-between text-xs font-semibold text-slate-700"
-          >
-            <span className="flex items-center gap-1.5">
-              <Sparkles className="h-4 w-4 text-tomato-600" />
-              Evaluation Mode — Quick Actor Provisioning
-            </span>
-            <span className="text-slate-400">{evalOpen ? 'Hide' : 'Show'}</span>
-          </button>
-          {evalOpen && (
-            <div className="mt-3 space-y-3 border-t border-slate-100 pt-3 text-xs text-slate-600">
-              <p>
-                Calls <code className="rounded bg-slate-100 px-1 py-0.5">POST /api/eval/actors</code>{' '}
-                to create 1 customer, 1 restaurant, and 2 riders near Bengaluru (requires backend{' '}
-                <code className="rounded bg-slate-100 px-1 py-0.5">EVAL_ACTORS_ENABLED=true</code>).
-              </p>
-              <button
-                type="button"
-                disabled={evalLoading}
-                onClick={handleProvisionEval}
-                className="btn-secondary w-full"
-              >
-                {evalLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-                <span>Create Eval Actors &amp; Enter</span>
-              </button>
-            </div>
-          )}
-        </div>
+        {showEvalMode && (
+          <div className="card p-4">
+            <button
+              type="button"
+              onClick={() => setEvalOpen((v) => !v)}
+              className="flex w-full items-center justify-between text-xs font-semibold text-slate-700"
+            >
+              <span className="flex items-center gap-1.5">
+                <Sparkles className="h-4 w-4 text-tomato-600" />
+                Evaluation Mode — Quick Actor Provisioning
+              </span>
+              <span className="text-slate-400">{evalOpen ? 'Hide' : 'Show'}</span>
+            </button>
+            {evalOpen && (
+              <div className="mt-3 space-y-3 border-t border-slate-100 pt-3 text-xs text-slate-600">
+                <p>
+                  Calls <code className="rounded bg-slate-100 px-1 py-0.5">POST /api/eval/actors</code>{' '}
+                  to create 1 customer, 1 restaurant, and 2 riders near Bengaluru (requires backend{' '}
+                  <code className="rounded bg-slate-100 px-1 py-0.5">EVAL_ACTORS_ENABLED=true</code>).
+                </p>
+                <button
+                  type="button"
+                  disabled={evalLoading}
+                  onClick={handleProvisionEval}
+                  className="btn-secondary w-full"
+                >
+                  {evalLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+                  <span>Create Eval Actors &amp; Enter</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -143,7 +143,7 @@ class OrderManagementIntegrationTest {
 
         insertCustomer(UUID.fromString(customer.userId()), "97" + Math.abs(customer.userId().hashCode()));
         UUID restaurantId = insertRestaurant(UUID.fromString(restaurant.userId()), true);
-        insertRider(UUID.fromString(rider.userId()), "98" + Math.abs(rider.userId().hashCode()));
+        UUID riderId = insertRider(UUID.fromString(rider.userId()), "98" + Math.abs(rider.userId().hashCode()));
 
         String createBody = """
                 {
@@ -175,6 +175,17 @@ class OrderManagementIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"DELIVERED\"}"))
                 .andExpect(status().isUnprocessableEntity());
+
+        // Unpaid order CANNOT be accepted (M6 requirement)
+        mockMvc.perform(post("/api/orders/" + orderId + "/status")
+                        .header("Authorization", restaurant.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ACCEPTED\",\"reason\":\"Premature accept\"}"))
+                .andExpect(status().isUnprocessableEntity());
+
+        // Mark order as paid (simulating verified payment.succeeded webhook)
+        jdbc.update("UPDATE orders SET payment_status = 'PAID', paid_at = ? WHERE id = ?",
+                Timestamp.from(Instant.now()), UUID.fromString(orderId));
 
         // PLACED -> ACCEPTED (RESTAURANT)
         mockMvc.perform(post("/api/orders/" + orderId + "/status")
@@ -212,7 +223,20 @@ class OrderManagementIntegrationTest {
                         .content("{\"status\":\"ASSIGNED\"}"))
                 .andExpect(status().isForbidden());
 
-        // READY -> PICKED_UP (RIDER)
+        // Unassigned rider CANNOT pick up order (bypasses dispatch)
+        mockMvc.perform(post("/api/orders/" + orderId + "/status")
+                        .header("Authorization", rider.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"PICKED_UP\"}"))
+                .andExpect(status().isForbidden());
+
+        // Assign rider (simulating accepted dispatch offer)
+        Timestamp now = Timestamp.from(Instant.now());
+        jdbc.update("INSERT INTO rider_assignments (id, order_id, rider_id, status, assigned_at, "
+                        + "created_at, updated_at) VALUES (?, ?, ?, 'ACTIVE', ?, ?, ?)",
+                UUID.randomUUID(), UUID.fromString(orderId), riderId, now, now, now);
+
+        // READY -> PICKED_UP (assigned RIDER)
         mockMvc.perform(post("/api/orders/" + orderId + "/status")
                         .header("Authorization", rider.bearer())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -261,11 +285,13 @@ class OrderManagementIntegrationTest {
         return id;
     }
 
-    private void insertRider(UUID userId, String phone) {
+    private UUID insertRider(UUID userId, String phone) {
+        UUID id = UUID.randomUUID();
         Timestamp now = Timestamp.from(Instant.now());
         jdbc.update("INSERT INTO riders (id, user_id, full_name, phone_number, status, max_capacity, "
                 + "active_order_count, created_at, updated_at) VALUES (?, ?, 'Rider', ?, 'AVAILABLE', 2, 0, ?, ?)",
-                UUID.randomUUID(), userId, phone, now, now);
+                id, userId, phone, now, now);
+        return id;
     }
 
     private record AuthToken(String token, String userId) {

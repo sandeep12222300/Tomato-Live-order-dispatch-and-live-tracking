@@ -18,7 +18,16 @@ public final class OrderCommands {
             EntityId restaurantId,
             String deliveryAddress,
             String currency,
-            List<OrderItemInput> items) {
+            List<OrderItemInput> items,
+            Double deliveryLatitude,
+            Double deliveryLongitude) {
+
+        public CreateOrderCommand(EntityId restaurantId,
+                                  String deliveryAddress,
+                                  String currency,
+                                  List<OrderItemInput> items) {
+            this(restaurantId, deliveryAddress, currency, items, null, null);
+        }
     }
 
     public record OrderItemInput(

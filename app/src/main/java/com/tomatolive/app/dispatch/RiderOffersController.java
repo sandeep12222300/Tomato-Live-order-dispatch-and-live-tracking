@@ -19,10 +19,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -46,10 +48,27 @@ public class RiderOffersController {
     }
 
     @GetMapping("/api/riders/{id}/offers")
-    @Operation(summary = "List dispatch offers for the authenticated rider")
-    public ResponseEntity<OffersEnvelope> listOffers(@PathVariable UUID id) {
+    @Operation(summary = "List dispatch offers for the authenticated rider (defaults to PENDING; use status=ALL)")
+    public ResponseEntity<OffersEnvelope> listOffers(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "PENDING") String status) {
         verifyCallerOwnsRider(id);
-        List<OfferResponse> offers = offerRepository.findByRiderId(EntityId.of(id)).stream()
+        String normalized = status == null ? "PENDING" : status.trim().toUpperCase(Locale.ROOT);
+        List<DispatchOffer> matching;
+        if ("ALL".equals(normalized)) {
+            matching = offerRepository.findByRiderId(EntityId.of(id));
+        } else {
+            OfferStatus filterStatus;
+            try {
+                filterStatus = OfferStatus.valueOf(normalized);
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException(
+                        "Invalid offer status filter '" + status + "'. Allowed: PENDING, ACCEPTED, REJECTED, "
+                                + "EXPIRED, CANCELLED, ALL");
+            }
+            matching = offerRepository.findByRiderIdAndStatus(EntityId.of(id), filterStatus);
+        }
+        List<OfferResponse> offers = matching.stream()
                 .map(OfferResponse::from)
                 .toList();
         return ResponseEntity.ok(new OffersEnvelope(offers));

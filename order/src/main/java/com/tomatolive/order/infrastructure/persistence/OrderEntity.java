@@ -45,6 +45,12 @@ public class OrderEntity {
     @Column(name = "delivery_address", nullable = false, length = 500)
     private String deliveryAddress;
 
+    @Column(name = "delivery_latitude")
+    private Double deliveryLatitude;
+
+    @Column(name = "delivery_longitude")
+    private Double deliveryLongitude;
+
     @Column(name = "currency", nullable = false, length = 3)
     private String currency;
 
@@ -105,6 +111,28 @@ public class OrderEntity {
                        Instant placedAt,
                        Instant createdAt,
                        Instant updatedAt) {
+        this(id, customerId, restaurantId, status, paymentStatus, paidAt,
+                deliveryAddress, null, null, currency, subtotalAmount, deliveryFee, taxAmount, totalAmount,
+                placedAt, createdAt, updatedAt);
+    }
+
+    public OrderEntity(UUID id,
+                       UUID customerId,
+                       UUID restaurantId,
+                       OrderStatus status,
+                       OrderPaymentStatus paymentStatus,
+                       Instant paidAt,
+                       String deliveryAddress,
+                       Double deliveryLatitude,
+                       Double deliveryLongitude,
+                       String currency,
+                       BigDecimal subtotalAmount,
+                       BigDecimal deliveryFee,
+                       BigDecimal taxAmount,
+                       BigDecimal totalAmount,
+                       Instant placedAt,
+                       Instant createdAt,
+                       Instant updatedAt) {
         this.id = id;
         this.customerId = customerId;
         this.restaurantId = restaurantId;
@@ -112,6 +140,8 @@ public class OrderEntity {
         this.paymentStatus = paymentStatus;
         this.paidAt = paidAt;
         this.deliveryAddress = deliveryAddress;
+        this.deliveryLatitude = deliveryLatitude;
+        this.deliveryLongitude = deliveryLongitude;
         this.currency = currency;
         this.subtotalAmount = subtotalAmount;
         this.deliveryFee = deliveryFee;
@@ -148,6 +178,14 @@ public class OrderEntity {
 
     public String getDeliveryAddress() {
         return deliveryAddress;
+    }
+
+    public Double getDeliveryLatitude() {
+        return deliveryLatitude;
+    }
+
+    public Double getDeliveryLongitude() {
+        return deliveryLongitude;
     }
 
     public String getCurrency() {
